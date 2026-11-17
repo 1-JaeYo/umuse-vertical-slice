@@ -31,7 +31,8 @@ share of this track's sections that line up. Shape is unavailable with fewer tha
 MIN_SECTIONS_TO_COMPARE detected sections.
 
 Overall similarity is the mean of the two scores. Matches are ranked by overall
-similarity when present, or by the single available dimension otherwise.
+similarity first. Matches without an overall score are ranked by their available
+dimension, so a chord-only or shape-only score cannot displace a combined match.
 Every evidence sentence is generated here from the aligned stretch, with times in
 both songs.
 """
@@ -359,8 +360,9 @@ def compare(data, top):
         if len(live) >= 2:
             match["overall_similarity"] = round(sum(live) / len(live), 3)
         if live:
-            scored.append((match.get("overall_similarity", live[0]), match))
-    scored.sort(key=lambda x: -x[0])
+            rank = ("overall_similarity" in match, match.get("overall_similarity", live[0]))
+            scored.append((rank, match))
+    scored.sort(key=lambda x: x[0], reverse=True)
     best = [m for _, m in scored[:top]]
 
     comparisons = data.get("comparisons") or {"available": True, "matches": []}

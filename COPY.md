@@ -106,8 +106,8 @@ Times from chords and returns read "around m:ss".
 When there are too few sections, each Billboard card shows the generated reason after
 "Shape: not available." For one section: "The analysis found 1 section. The shape comparison
 needs at least 3 sections to compare a pattern of lengths." For several, use "sections".
-The counts come from the detected sections and `MIN_SECTIONS_TO_COMPARE`. Billboard ranks by
-the available dimension when there is no overall score. Harmonix still shows its heading,
+The counts come from the detected sections and `MIN_SECTIONS_TO_COMPARE`. Billboard ranks overall scores first, with the single available dimension used to
+rank matches without an overall score. Harmonix still shows its heading,
 basis and statement: "Your song has fewer sections than the shape comparison needs, so no
 Harmonix songs are shown." If neither collection has any matches, the panel says
 "No song matches could be made from the available chords and sections." Corpus context

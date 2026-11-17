@@ -191,7 +191,7 @@ in plain language. It is never dropped quietly and never filled.
 **Comparisons run against two corpora.** Shape requires at least
 `MIN_SECTIONS_TO_COMPARE` detected sections (see COPY.md). When shape is unavailable,
 Billboard shows the reason on each chord match. Rank Billboard by overall similarity
-when present, then use the single available dimension's score when there is no overall.
+first, and rank matches without an overall score by their single available dimension.
 Harmonix has no chord annotations; below the section minimum its corpus statement
 explains why there are no matches. If neither source has matches, mark comparisons
 unavailable with a reason.
