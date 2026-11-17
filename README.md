@@ -5,8 +5,8 @@ and record their own music. Choose a track, click Analyze, and the page shows:
 
 - **Harmony**: the key (and when the analysis can't tell it from its relative minor), the chords as
   scale degrees on a timeline, and the progression that repeats.
-- **Structure**: where the parts of the song start and end, and where earlier material comes back.
-  Parts are not named (no "verse" or "chorus").
+- **Structure**: where sections begin and end, and where their openings are heard again.
+  Sections are not named (no "verse" or "chorus").
 - **Tempo**: BPM and how steady the beat reading is.
 - **Comparisons** with real songs from two annotated collections: McGill Billboard (harmony and
   structure) and Harmonix (structure only). Every score comes with the evidence behind it,
@@ -96,7 +96,7 @@ The app runs one pipeline per track (`scripts/pipeline.py`):
 | 1 | `intake.py` | Assigns the code and files the audio in the vault |
 | 2 | `analyse.py` | Essentia: key, tempo, beats, chroma. Chordino: chords |
 | 3 | `convert.py` | Chords to scale degrees; key reading; repeating progression |
-| 4 | `structure.py` | Part boundaries and returns from chroma self-similarity |
+| 4 | `structure.py` | Section boundaries and returning openings from chroma self-similarity |
 | 5 | `billboard.py` | Closest McGill Billboard songs by harmony and structure |
 | 6 | `harmonix.py` | Closest Harmonix songs by structure |
 | 7 | `check.py` | Refuses to show results that break the data rules |

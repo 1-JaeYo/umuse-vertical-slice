@@ -281,11 +281,11 @@ def structure_dimension(track_secs, song):
                                           "a pattern of lengths.")}
     query, target = [s[2] for s in track_secs], [s[2] for s in song["sections"]]
     if not target:
-        return {"available": False, "reason_if_unavailable": "This song has no annotated parts."}
+        return {"available": False, "reason_if_unavailable": "This song has no annotated sections."}
     n, pairs = align(query, target, same_length)
     if n == 0:
         return {"available": False,
-                "reason_if_unavailable": "No run of parts in your song has lengths close to this one's."}
+                "reason_if_unavailable": "No sequence of sections in your song has lengths close to this one's."}
     q0, q1 = pairs[0][0], pairs[-1][0]
     t0, t1 = pairs[0][1], pairs[-1][1]
     here = [track_secs[q0][0], track_secs[q1][1]]
@@ -295,7 +295,7 @@ def structure_dimension(track_secs, song):
     return {
         "available": True,
         "score": round(n / len(query), 3),
-        "evidence": (f"{n} of the {len(query)} parts of your song line up, in order, with parts of {song['title']} "
+        "evidence": (f"{n} of the {len(query)} sections of your song line up, in order, with sections of {song['title']} "
                      f"that are within {bars(STRUCTURE_TOLERANCE_BARS)} bar of the same length: around "
                      f"{clock(here[0])}–{clock(here[1])} in yours and {clock(there[0])}–{clock(there[1])} in theirs. "
                      f"Lengths in bars, yours: {mine}; theirs: {theirs}."),

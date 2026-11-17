@@ -61,7 +61,7 @@ def run(audio, code):
     try:
         data = structure(raw, data)
     except Exception as e:
-        raise PipelineError("Finding the parts of the song", e) from e
+        raise PipelineError("Finding the sections of the song", e) from e
     try:
         data, _ = billboard.compare(data, TOP_MATCHES)
         if data["music"]["structure"].get("available"):

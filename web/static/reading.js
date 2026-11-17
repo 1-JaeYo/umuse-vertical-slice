@@ -5,6 +5,7 @@ function renderReading(DATA, IDENTITY, page) {
   // Every value below comes from DATA (or IDENTITY). Text marked "static" is fixed copy
   // from COPY.md. Nothing here is interactive: no links, buttons, hover text or titles.
   const ROW_SECONDS = 15;
+  const SHORT_SECTION_SECONDS = 10;
   // Documented bands of Essentia's multi-feature beat tracker (Zapata et al. 2012), as in CLAUDE.md.
   const BEAT_BANDS = [[1, "very low"], [1.5, "low"], [3.5, "good"], [Infinity, "excellent"]];
   const KEY_FIT_CAUTION = 0.5;
@@ -113,16 +114,16 @@ function renderReading(DATA, IDENTITY, page) {
     const whole = from <= 0 && to >= DATA.track.duration_seconds - 1;
     const local = src.tool !== "Moises";  // Essentia or Chordino, run by uMuse
     const kr = harmony.key_reading, keyName = `${harmony.key} ${harmony.mode}`;
-    const b = el("section", { class: "block" }, el("h2", {}, "The chords that keep coming back"));
+    const b = el("section", { class: "block" }, el("h2", {}, "The chords that repeat"));
 
     if (harmony.loop) {
       const starts = harmony.loop.occurs_at_seconds;
-      b.append(el("p", { class: "lead" }, "Your song keeps coming back to this run of chords: ",
+      b.append(el("p", { class: "lead" }, "This run of chords repeats in your song: ",
         el("span", { class: "degrees" }, harmony.loop.degrees.join(" → ")), "."));
       const shown = starts.length > 8 ? [...starts.slice(0, 8).map(around), `${starts.length - 8} more times after that`]
                                       : starts.map(around);
       b.append(el("p", {}, (whole ? "Across the song" : `In the stretch we could read (${clock(from)}–${clock(to)})`) +
-        `, this run starts ${starts.length} times: ${list(shown)}.`));
+        `, this run appears ${starts.length} times: ${list(shown)}.`));
     }
 
     b.append(el("h3", {}, `Key: ${keyName}`));
@@ -142,7 +143,7 @@ function renderReading(DATA, IDENTITY, page) {
         const ends = kr.section_endings, n = ends.filter(e => e.degree === home).length;
         const last = ends[ends.length - 1];
         const atEnd = last && last.degree === home && last.at_seconds >= DATA.track.duration_seconds - 0.5;
-        out.push(`${n} of the ${ends.length} parts end on its home chord (${home})` + (atEnd ? ", including the end of the song" : ""));
+        out.push(`${n} of the ${ends.length} sections end on its home chord (${home})` + (atEnd ? ", including the end of the song" : ""));
       }
       return list(out);
     };
@@ -174,7 +175,7 @@ function renderReading(DATA, IDENTITY, page) {
     b.append(el("h3", {}, `Every chord change, ${clock(from)}–${clock(to)}`));
     b.append(el("p", { class: "note" }, "Each block is one chord, as long as it lasts. Solid blocks are major chords " +
       "and dashed blocks minor, as the numerals say: capitals major, small letters minor. A label too long for its " +
-      "block sits just below it, joined by a short line. Marks above a row show where the repeating run starts."));
+      "block sits just below it, joined by a short line. Marks above a row show where the repeating run appears."));
     const changes = harmony.chord_changes, rows = el("div", { class: "chord-rows" });
     for (let r0 = from; r0 < to; r0 += ROW_SECONDS) {
       const r1 = Math.min(r0 + ROW_SECONDS, to);
@@ -192,7 +193,7 @@ function renderReading(DATA, IDENTITY, page) {
       });
       for (const t of (harmony.loop ? harmony.loop.occurs_at_seconds : []))
         if (t >= r0 && t < r1) marks.append(el("div", { class: "loop-mark", "data-at": String((t - r0) / ROW_SECONDS) },
-          `run starts around ${clock(t)}`));
+          `run appears around ${clock(t)}`));
       rows.append(el("div", { class: "chord-row" }, el("div", { class: "row-label" }, `${clock(r0)}–${clock(r1)}`),
         el("div", { class: "row-track" }, marks, blocks, spill)));
     }
@@ -236,9 +237,13 @@ function renderReading(DATA, IDENTITY, page) {
     if (!structure.available) return unavailableBlock("The shape of the song", structure.reason_if_unavailable);
     const secs = structure.sections, dur = DATA.track.duration_seconds;
     const b = el("section", { class: "block" }, el("h2", {}, "The shape of the song"));
-    b.append(el("p", { class: "lead" }, "The software split your song into ",
-      el("span", { class: "figure" }, `${secs.length} parts`),
-      " by listening for where the sound repeats and where it changes. It doesn't name them."));
+    if (secs.length === 1) {
+      b.append(el("p", { class: "lead" }, "The software found no place to split your song, so it treats it as one section."));
+    } else {
+      b.append(el("p", { class: "lead" }, "The software split your song into ",
+        el("span", { class: "figure" }, `${secs.length} sections`),
+        " by listening for where the sound repeats and where it changes. It doesn't name them."));
+    }
 
     const map = el("div", { class: "map" });
     secs.forEach((s, i) => map.append(el("div", { class: "part" + (i === secs.length - 1 ? " last" : ""),
@@ -254,28 +259,35 @@ function renderReading(DATA, IDENTITY, page) {
     b.append(map);
     b.append(el("ul", { class: "parts" }, secs.map((s, i) =>
       el("li", {}, el("b", {}, String(i + 1)), ` ${clock(s.start_seconds)}–${clock(s.end_seconds)}`))));
-    b.append(el("p", { class: "note" }, "Numbered blocks are the parts in order, with their times listed above. " +
-      "Dashed marks with a diamond, under the map, show where earlier material comes back. The line above the map marks the stretch whose chords were read."));
+    b.append(el("p", { class: "note" }, "Numbered blocks are the sections in order, with their times listed above. " +
+      "Dashed marks with a diamond, under the map, show where the opening of an earlier section is heard again. The line above the map marks the stretch whose chords were read."));
 
     const returns = secs.filter(s => s.repeats.length);
-    if (returns.length) {
+    if (secs.length === 1) {
+      b.append(el("p", {}, "The software had no later section in which to look for this opening."));
+    } else if (returns.length) {
       b.append(el("ul", { class: "plain" }, returns.map(s => el("li", {},
-        `The opening of the part starting ${around(s.start_seconds)} comes back ${list(s.repeats.map(around))}.`))));
+        `The opening of the section starting ${around(s.start_seconds)} is heard again ${list(s.repeats.map(around))}.`))));
     } else {
-      b.append(el("p", {}, "The software found no part that comes back later in the song."));
+      b.append(el("p", {}, "The software found no opening that stood out as being heard again later." +
+        (harmony.available && harmony.loop ? " The run of chords shown above can still repeat inside a section." : "")));
     }
 
     const paced = secs.filter(s => s.chord_changes_per_beat);
     if (paced.length) {
-      const pace = s => `once every ${fixed(1 / s.chord_changes_per_beat, 1)} beats in the part from ` +
+      const pace = s => `once every ${fixed(1 / s.chord_changes_per_beat, 1)} beats in the section from ` +
         `${clock(s.start_seconds)} to ${clock(s.end_seconds)}`;
       const lead = paced.length === secs.length ? "How often the chords change" : "In the stretch with chords, how often the chords change";
       if (paced.length <= 2) b.append(el("p", {}, `${lead}: about ${list(paced.map(pace))}.`));
       else b.append(el("p", {}, `${lead}:`), el("ul", { class: "plain" }, paced.map(s => el("li", {}, `about ${pace(s)}`))));
     }
-    const short = secs.filter(s => s.end_seconds - s.start_seconds < 10).length;
-    b.append(el("p", { class: "hedge" }, "Where one part ends and the next begins is the software's estimate." +
-      (short ? ` ${short} of the ${secs.length} parts are shorter than 10 seconds, and some of them may belong together.` : "")));
+    const short = secs.filter(s => s.end_seconds - s.start_seconds < SHORT_SECTION_SECONDS).length;
+    if (secs.length > 1) {
+      b.append(el("p", { class: "hedge" }, "Where one section ends and the next begins is the software's estimate." +
+        (short ? ` ${short} of the ${secs.length} sections are shorter than ${SHORT_SECTION_SECONDS} seconds, and some of them may belong together.` : "")));
+    } else if (short) {
+      b.append(el("p", { class: "hedge" }, `This section is shorter than ${SHORT_SECTION_SECONDS} seconds.`));
+    }
     return b;
   }
   page.append(structureBlock());
@@ -309,7 +321,7 @@ function renderReading(DATA, IDENTITY, page) {
     if (!comp.available) b.append(el("p", { class: "unavailable" }, comp.reason_if_unavailable));
     if (comp.available) {
       b.append(el("p", {}, "We compared your song with two collections of songs that people annotated by hand. " +
-        "These are likenesses in how the chords move and how long the parts are. They are not about sound, lyrics or quality."));
+        "These are likenesses in how the chords move and how long the sections are. They are not about sound, lyrics or quality."));
       b.append(el("p", {}, "The chord comparison follows how far each chord moves to the next, so it holds " +
         "whichever key your song is heard in."));
     }
@@ -345,8 +357,8 @@ function renderReading(DATA, IDENTITY, page) {
   // ---- footer -----------------------------------------------------------------------------
   const src = harmony.available ? harmony.chord_source : null;
   page.append(el("footer", {}, src && src.tool !== "Essentia" && src.observed_on
-    ? `Chords read from ${src.tool} on ${src.observed_on}. Key, tempo and parts from the uMuse analysis, run ${DATA.track.analysed_on}.`
+    ? `Chords read from ${src.tool} on ${src.observed_on}. Key, tempo and sections from the uMuse analysis, run ${DATA.track.analysed_on}.`
     : src && src.tool === "Chordino"
-      ? `Chords by Chordino; key, tempo and parts from the uMuse analysis, run ${DATA.track.analysed_on}.`
-      : `Chords, key, tempo and parts from the uMuse analysis, run ${DATA.track.analysed_on}.`));
+      ? `Chords by Chordino; key, tempo and sections from the uMuse analysis, run ${DATA.track.analysed_on}.`
+      : `Chords, key, tempo and sections from the uMuse analysis, run ${DATA.track.analysed_on}.`));
 }

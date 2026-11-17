@@ -64,9 +64,8 @@ under both.
 
 - **Harmony** — key, the chords as scale degrees placed on the timeline, the progression that repeats.
   In the app the chords come from **Chordino, run by uMuse** (see "Where the chords come from").
-- **Structure** — where the song's sections start and end, and where earlier material comes
-  back. Sections are **not named**. No intro, verse or chorus. "This material returns at 0:48
-  and 2:14" is the finding.
+- **Structure** — where the song's sections start and end, and where the opening of an earlier section is
+  heard again. Sections are **not named**. No intro, verse or chorus.
 - **Tempo** — BPM and beat confidence only, because harmony timing depends on them.
 - **Melody** — shown as unavailable, with the reason. Deferred to Sprint 2.
 
@@ -104,7 +103,7 @@ to real name, and the audio itself, live only in the private vault (`~/uMuse-pri
 **In the app: Chordino, run by uMuse in the local or hosted analysis process.** `scripts/pipeline.py` runs analyse → convert →
 structure → billboard → harmonix → check. `analyse.py` gets the chords from Chordino (the NNLS-Chroma
 Vamp plugin, built for this machine in `tools/vamp/`, see `PROVENANCE.txt`); Essentia still supplies
-the key and its confidence, the tempo, the beats and the chroma for the parts of the song.
+the key and its confidence, the tempo, the beats and the chroma for the sections of the song.
 `chord_source.tool` is `"Chordino"` and covers the whole track. Chordino labels keep sevenths,
 sixths and slash basses (`detail`, `bass_degree`, the same fields as Moises); it gives no strength,
 so nothing is merged and there is no `chord_filter`. The page says "Chord estimates made by Chordino; not checked by ear." Known limits stay on the record:
@@ -247,7 +246,7 @@ guessing a range. Artists should see what they are being matched against.
   music symbols (notes, beams, clefs, accidentals, rests) as a fixed, seeded, sparse wallpaper in
   muted greens just above the page black, in the side margins only (never behind the form or the
   results; none when the margins are too narrow): texture only, aria-hidden, never carrying information.
-  Major and minor chords, part boundaries and returns are told apart by shape and label
+  Major and minor chords, section boundaries and returns are told apart by shape and label
   (solid or dashed blocks, seams, diamonds), never by colour alone.
 - Motion only on real controls and state changes, brief, and off under reduced motion. Result
   panels have no hover effects, so nothing in the results looks clickable.
