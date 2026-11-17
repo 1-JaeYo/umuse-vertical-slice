@@ -174,11 +174,9 @@ is right, because matching runs on the distance between chord roots, not on the 
 Never ask the artist what key the song is in. The researcher collects it before the session
 as ground truth.
 
-**Confidence is visible.** Where the JSON carries a confidence value, the page shows it, and
-a low-confidence finding must read differently from a high-confidence one. Hedge the wording,
-not just a badge. Two cautions:
-- `key_confidence` is the analysis tool's key strength, a correlation score and not a
-  probability. 0.7 does not mean "70% sure". Agree the wording thresholds in the copy step.
+**Show uncertainty in plain words.** The page keeps the competing key readings and their
+reasons. It does not display `key_confidence`. Below the threshold in COPY.md, add a
+sentence advising caution. Beat confidence remains visible on its own scale.
 - `beat_confidence` has its own scale, stored next to it as `scale_max` (5.32 for Essentia's
   multi-feature tracker, whose documented bands are: under 1 very low, 1–1.5 low, 1.5–3.5 good,
   above 3.5 excellent). Never show it as a percentage.

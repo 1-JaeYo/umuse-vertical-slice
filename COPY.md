@@ -14,7 +14,7 @@ differs only where its Moises chords differ, listed at the end of section 4.
 
 | Block | State | Confidence |
 |---|---|---|
-| Key | G major from all three key tests. Flagged ambiguous with E minor: 4 of the 7 parts end on vi, including the end of the song. | Key fit 0.85, a fit score, not a probability. The E-minor flag rests on a slim majority (see section 5). |
+| Key | G major from all three key tests. Flagged ambiguous with E minor: 4 of the 7 parts end on vi, including the end of the song. | The key estimate is shown with its ambiguity explained in words. The E-minor flag rests on a slim majority (see section 5). |
 | Chords | 96 Chordino changes over the whole track (0:00–3:11). Kept as degrees plus what each label adds: 29 sixths, 16 sevenths, 15 maj7s, 2 slash chords. | Chordino gives no confidence. Not checked by ear. Changes can land about a second late. On 0:00–1:00 it agrees with the Moises reading 64% of the time. |
 | Loop | vi → V → I → IV, starting 7 times. | Follows from the chords. |
 | Structure | 7 unnamed parts, the shortest about 15 s. The openings of 3 parts come back later, 8 returns in all. | No confidence value exists. In the first minute it finds 1 of the 3 part starts Moises shows (see section 5). |
@@ -61,7 +61,7 @@ Times from chords and returns read "around m:ss".
 | **Key: G major** | harmony.key, mode |
 | The chord numbers count from G: I is the chord built on G, IV the one built four notes up, and so on. Capitals are major chords, small letters minor. | harmony.key + *static* |
 | This reads as G major: all three key tests point there. But E minor uses the same notes, and 4 of the 7 parts end on its home chord (vi), including the end of the song. The analysis can't separate the two. *(when not ambiguous: "Three separate key tests all read G major.")* | key_reading.readings[].supported_by, section_endings, track.duration_seconds |
-| How clearly the notes point to G major: **0.85** on a 0–1 scale. They point to it clearly. This is a fit score, not a percentage chance. | harmony.key_confidence; wording thresholds in section 5 |
+| The notes point to this key only loosely, so treat it with caution. *(Only for low key fit; not shown for p01.)* | harmony.key_confidence < KEY_FIT_CAUTION |
 | The chord heard longest in the song is **IV**, about 58 seconds in all. | key_reading.most_heard |
 | Every chord change, 0:00–3:11 *(timeline: one block per chord, in rows of 15 s; a chord carried over from the row before is shown in brackets; marks where the run starts)* | chord_changes[], loop.occurs_at_seconds |
 | Each block is one chord, as long as it lasts. Solid blocks are major chords and dashed blocks minor, as the numerals say: capitals major, small letters minor. A label too long for its block sits just below it, joined by a short line. Marks above a row show where the repeating run starts. *(timeline legend)* | *static* |
@@ -116,7 +116,6 @@ Times from chords and returns read "around m:ss".
 | all three key tests | count of "… key profile" in readings[0].supported_by (3) |
 | E minor | key_reading.readings[1] (relation "relative") |
 | 4 of the 7 parts end on vi, including the end of the song | key_reading.section_endings (vi at 34.296, 156.444, 172.048, 190.746 of 7) |
-| 0.85 | harmony.key_confidence (0.8505) |
 | IV, about 58 seconds | key_reading.most_heard (IV, 57.587) |
 | Every chord change, 0:00–3:11; every block | chord_source.covers_seconds ([0, 190.746]); chord_changes[] (96) |
 | 7 parts; parts list 0:00–0:34, 0:34–1:14, 1:14–1:50, 1:50–2:09, 2:09–2:36, 2:36–2:52, 2:52–3:11 | structure.sections[].start/end_seconds |
@@ -137,7 +136,7 @@ Times from chords and returns read "around m:ss".
 | 912 songs; 7 parts; 8 and 12; 10 | population_context.statements[1] |
 | Chordino … 2026-10-21 | chord_source.tool, track.analysed_on |
 
-Template constants, not findings: rows of 15 s (ROW_SECONDS), the 10-second short-part note, the beat-confidence band edges, and the key-fit wording thresholds.
+Template constants, not findings: rows of 15 s (ROW_SECONDS), the 10-second short-part note, the beat-confidence band edges, and the low-key-fit threshold (KEY_FIT_CAUTION = 0.5).
 
 **Static reference (data/p01.json) differences:** chords from Moises, 0:00–1:00 only, with the coverage note. Key G major, not ambiguous: only one part ending falls inside the minute, below the minimum of 3. Its Billboard matches are Hungry Eyes 0.67, Deeper Shade Of Soul 0.63, Count On Me 0.62, Surfin' Safari 0.60 and Promises 0.59. Parts, tempo and Harmonix are the same as the app's.
 
@@ -158,6 +157,6 @@ Template constants, not findings: rows of 15 s (ROW_SECONDS), the 10-second shor
 Mechanics are verified with the Moises reading as a stand-in, not as truth: Moises against itself scores 100% on chords, and Chordino 64%. On 0:00–1:00 parts it gives F1 0.50 at 16 beats against 0.40 at 8. No human transcription of p01 exists yet.
 
 **Wording still to confirm**
-- Key-fit thresholds: 0.75 and above "clearly"; 0.5–0.75 "with some notes from outside it"; below 0.5 "only loosely…".
+- The key-fit figure was removed after artists read it as a percentage, which made the competing key readings harder to understand. Below KEY_FIT_CAUTION (0.5), the page shows a caution in words. The underlying value and the key-ambiguity explanation are retained.
 - Beat-confidence band edges come from the tracker's documentation, not from the JSON.
 - "Chord moves" is the plainest wording found for distances between chord roots.

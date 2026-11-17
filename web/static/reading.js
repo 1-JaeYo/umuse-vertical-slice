@@ -7,10 +7,7 @@ function renderReading(DATA, IDENTITY, page) {
   const ROW_SECONDS = 15;
   // Documented bands of Essentia's multi-feature beat tracker (Zapata et al. 2012), as in CLAUDE.md.
   const BEAT_BANDS = [[1, "very low"], [1.5, "low"], [3.5, "good"], [Infinity, "excellent"]];
-  // Proposed key-fit wording thresholds, pending the copy review (COPY.md).
-  const KEY_FIT = [[0.75, "They point to it clearly."],
-                   [0.5, "They point to it, with some notes from outside it."],
-                   [-Infinity, "They point to it only loosely, so treat the key with caution."]];
+  const KEY_FIT_CAUTION = 0.5;
 
   const music = DATA.music, harmony = music.harmony, structure = music.structure, groove = music.groove;
 
@@ -165,10 +162,8 @@ function renderReading(DATA, IDENTITY, page) {
       b.append(el("p", {}, `${tests === 3 ? "Three" : tests} separate key tests` +
         (moises ? " and the key Moises shows all" : " all") + ` read ${keyName}.`));
     }
-    const fit = KEY_FIT.find(([t]) => harmony.key_confidence >= t)[1];
-    b.append(el("p", {}, `How clearly the notes point to ${keyName}: `,
-      el("span", { class: "figure" }, fixed(harmony.key_confidence, 2)),
-      ` on a 0–1 scale. ${fit} This is a fit score, not a percentage chance.`));
+    if (harmony.key_confidence < KEY_FIT_CAUTION)
+      b.append(el("p", {}, "The notes point to this key only loosely, so treat it with caution."));
     if (kr.most_heard) {
       b.append(el("p", {}, `The chord heard longest ${whole ? "in the song" : `in the first ${to >= 60 && to < 61 ? "minute" : clock(to)}`} is `,
         el("span", { class: "degrees" }, kr.most_heard.degree),
