@@ -25,6 +25,7 @@ import json
 import statistics
 from pathlib import Path
 
+from comparison_rules import MIN_SECTIONS_TO_COMPARE, comparison_block
 from billboard import ROOT, structure_dimension, track_sections
 
 CORPUS = ROOT / "corpus" / "harmonix"
@@ -75,10 +76,14 @@ def basis(songs):
 def section_statement(track_secs, songs):
     counts = [len(s["sections"]) for s in songs if s["sections"]]
     lo, hi = sorted(counts)[len(counts) // 4], sorted(counts)[3 * len(counts) // 4]
+    count = len(track_secs)
+    unit = "section" if count == 1 else "sections"
+    skipped = (" Your song has fewer sections than the shape comparison needs, so no Harmonix songs are shown."
+               if count < MIN_SECTIONS_TO_COMPARE else "")
     return {
-        "statement": (f"The analysis divides your song into {len(track_secs)} parts. Half of the Harmonix songs "
-                      f"have between {lo} and {hi} annotated parts; the middle value is "
-                      f"{statistics.median(counts):g}."),
+        "statement": (f"The analysis divides your song into {count} {unit}. Half of the Harmonix songs "
+                      f"have between {lo} and {hi} annotated sections; the middle value is "
+                      f"{statistics.median(counts):g}." + skipped),
         "basis": basis(songs),
     }
 
@@ -92,18 +97,19 @@ def compare(data, top):
     secs = track_sections(structure, groove["beats_seconds"])
 
     scored = []
-    for song in songs:
+    for song in songs if len(secs) >= MIN_SECTIONS_TO_COMPARE else []:
         dim = structure_dimension(secs, song)
         match = {"source": SOURCE, "title": song["title"], "artist": song["artist"],
                  "dimensions": {"harmony": {"available": False, "reason_if_unavailable": HARMONY_REASON},
                                 "structure": dim}}
-        scored.append((dim["score"] if dim["available"] else 0, match))
+        if dim["available"]:
+            scored.append((dim["score"], match))
     scored.sort(key=lambda x: -x[0])
     best = [m for _, m in scored[:top]]
 
     comparisons = data.get("comparisons") or {"available": True, "matches": []}
     others = [m for m in comparisons.get("matches", []) if m["source"] != SOURCE]
-    data["comparisons"] = {"available": True, "matches": others + best}
+    data["comparisons"] = comparison_block(others + best)
 
     pc = data.get("population_context") or {"available": True, "statements": []}
     kept = [s for s in pc.get("statements", []) if not s["basis"].startswith("Harmonix Set")]
@@ -119,7 +125,7 @@ def main() -> int:
     path = Path(args.data)
     data, n = compare(json.loads(path.read_text()), args.top)
     print(f"compared with {n} Harmonix songs")
-    for m in data["comparisons"]["matches"]:
+    for m in data["comparisons"].get("matches", []):
         if m["source"] == SOURCE:
             d = m["dimensions"]["structure"]
             print(f"\n{d['score'] if d['available'] else '-'}  {m['title']} — {m['artist']}\n  "

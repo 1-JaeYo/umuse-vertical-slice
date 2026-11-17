@@ -189,9 +189,13 @@ sentence advising caution. Beat confidence remains visible on its own scale.
 `available`. When it is `false`, the page shows the section with its `reason_if_unavailable`
 in plain language. It is never dropped quietly and never filled.
 
-**Comparisons run against two corpora.** McGill Billboard matches carry harmony and structure,
-so they get an overall similarity. Harmonix has no chords, so its matches carry structure only,
-with harmony marked unavailable, and no overall similarity.
+**Comparisons run against two corpora.** Shape requires at least
+`MIN_SECTIONS_TO_COMPARE` detected sections (see COPY.md). When shape is unavailable,
+Billboard shows the reason on each chord match. Rank Billboard by overall similarity
+when present, then use the single available dimension's score when there is no overall.
+Harmonix has no chord annotations; below the section minimum its corpus statement
+explains why there are no matches. If neither source has matches, mark comparisons
+unavailable with a reason.
 
 **Comparisons never show a bare number.** Every similarity breaks into per-dimension scores,
 and every dimension carries the evidence underneath it, with timestamps in both songs. The

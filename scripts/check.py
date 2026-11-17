@@ -15,6 +15,8 @@ import re
 import sys
 from pathlib import Path
 
+from comparison_rules import MIN_SECTIONS_TO_COMPARE
+
 PLACEHOLDER = re.compile(r"^<.*>$", re.DOTALL)
 DEGREE = re.compile(r"^[b#]?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)$|^N$")
 CODE = re.compile(r"^p\d{2,}$")
@@ -32,6 +34,7 @@ class Checker:
     def __init__(self):
         self.errors = []
         self.duration = None
+        self.section_count = 0
 
     def fail(self, path, msg):
         self.errors.append(f"{path}: {msg}")
@@ -278,6 +281,7 @@ class Checker:
         if not isinstance(sections, list) or not sections:
             self.fail(f"{p}.sections", "must be a non-empty list")
             return
+        self.section_count = len(sections)
         prev_end = None
         for i, sec in enumerate(sections):
             sp = f"{p}.sections[{i}]"
@@ -330,6 +334,9 @@ class Checker:
                 continue
             if m.get("source") not in SOURCES:
                 self.fail(f"{mp}.source", f"must be one of {sorted(SOURCES)}")
+            if m.get("source") == "Harmonix" and self.section_count < MIN_SECTIONS_TO_COMPARE:
+                self.fail(f"{mp}.source", f"Harmonix matches need at least {MIN_SECTIONS_TO_COMPARE} detected sections; "
+                          f"found {self.section_count}")
             self.text(m, "title", mp)
             self.text(m, "artist", mp)
             if "year" in m and (not isinstance(m["year"], int) or isinstance(m["year"], bool)):
@@ -337,6 +344,12 @@ class Checker:
             dims = m.get("dimensions")
             if not self.keys(dims, f"{mp}.dimensions", sorted(DIMENSIONS)):
                 continue
+            shape = dims.get("structure")
+            if (isinstance(shape, dict) and shape.get("available") is True
+                    and self.section_count < MIN_SECTIONS_TO_COMPARE):
+                self.fail(f"{mp}.dimensions.structure.available",
+                          f"shape comparisons need at least {MIN_SECTIONS_TO_COMPARE} detected sections; "
+                          f"found {self.section_count}")
             live = sum(self.dimension(dims[d], f"{mp}.dimensions.{d}") for d in DIMENSIONS if d in dims)
             if "overall_similarity" in m:
                 if live < 2:

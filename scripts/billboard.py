@@ -27,9 +27,11 @@ Structure. Both songs become a list of section lengths in bars. This track's sec
 come from structure.py (bars = beats / 4). Billboard's come from its annotated
 sections; their names are ignored. Two sections line up when their lengths differ by
 at most STRUCTURE_TOLERANCE_BARS. The same alignment is used, and the score is the
-share of this track's sections that line up.
+share of this track's sections that line up. Shape is unavailable with fewer than
+MIN_SECTIONS_TO_COMPARE detected sections.
 
-Overall similarity is the mean of the two scores. Matches are ranked by it.
+Overall similarity is the mean of the two scores. Matches are ranked by overall
+similarity when present, or by the single available dimension otherwise.
 Every evidence sentence is generated here from the aligned stretch, with times in
 both songs.
 """
@@ -40,6 +42,7 @@ import re
 import sys
 from pathlib import Path
 
+from comparison_rules import MIN_SECTIONS_TO_COMPARE, comparison_block
 from convert import NUMERALS, parse_key
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -269,6 +272,13 @@ def harmony_dimension(track, track_end, degrees, song):
 
 
 def structure_dimension(track_secs, song):
+    count = len(track_secs)
+    if count < MIN_SECTIONS_TO_COMPARE:
+        unit = "section" if count == 1 else "sections"
+        return {"available": False,
+                "reason_if_unavailable": (f"The analysis found {count} {unit}. The shape comparison "
+                                          f"needs at least {MIN_SECTIONS_TO_COMPARE} sections to compare "
+                                          "a pattern of lengths.")}
     query, target = [s[2] for s in track_secs], [s[2] for s in song["sections"]]
     if not target:
         return {"available": False, "reason_if_unavailable": "This song has no annotated parts."}
@@ -326,35 +336,40 @@ def compare(data, top):
     harmony, structure, groove = music["harmony"], music["structure"], music["groove"]
     songs = load_corpus()
     years = [s["year"] for s in songs]
-    track = track_chords(harmony)
-    track_end = harmony["chord_source"]["covers_seconds"][1]
-    degrees = []
-    for c in harmony["chord_changes"]:
-        if not degrees or degrees[-1] != c["degree"]:
-            degrees.append(c["degree"])
-    secs = track_sections(structure, groove["beats_seconds"]) if structure.get("available") else []
+    has_chords = harmony.get("available")
+    if has_chords:
+        track = track_chords(harmony)
+        track_end = harmony["chord_source"]["covers_seconds"][1]
+        degrees = []
+        for c in harmony["chord_changes"]:
+            if not degrees or degrees[-1] != c["degree"]:
+                degrees.append(c["degree"])
+    has_shape = structure.get("available") and groove.get("available")
+    secs = track_sections(structure, groove["beats_seconds"]) if has_shape else []
 
     scored = []
     for song in songs:
-        dims = {"harmony": harmony_dimension(track, track_end, degrees, song),
-                "structure": structure_dimension(secs, song) if secs else
+        dims = {"harmony": harmony_dimension(track, track_end, degrees, song) if has_chords else
+                {"available": False, "reason_if_unavailable": "The chords of your song are unavailable."},
+                "structure": structure_dimension(secs, song) if has_shape else
                 {"available": False, "reason_if_unavailable": "The shape of your song is unavailable."}}
         live = [d["score"] for d in dims.values() if d["available"]]
         match = {"source": SOURCE, "title": song["title"], "artist": song["artist"], "year": song["year"],
                  "dimensions": dims}
         if len(live) >= 2:
             match["overall_similarity"] = round(sum(live) / len(live), 3)
-        scored.append((match.get("overall_similarity", 0), match))
+        if live:
+            scored.append((match.get("overall_similarity", live[0]), match))
     scored.sort(key=lambda x: -x[0])
     best = [m for _, m in scored[:top]]
 
     comparisons = data.get("comparisons") or {"available": True, "matches": []}
     others = [m for m in comparisons.get("matches", []) if m["source"] != SOURCE]
-    data["comparisons"] = {"available": True, "matches": others + best}
+    data["comparisons"] = comparison_block(others + best)
 
     pc = data.get("population_context") or {"available": True, "statements": []}
     kept = [s for s in pc.get("statements", []) if not s["basis"].startswith("McGill Billboard")]
-    stmt = loop_statement(harmony, songs, years)
+    stmt = loop_statement(harmony, songs, years) if has_chords else None
     statements = kept + ([stmt] if stmt else [])
     data["population_context"] = ({"available": True, "statements": statements} if statements else
                                   {"available": False, "reason_if_unavailable": "No corpus statement could be made."})
@@ -369,7 +384,7 @@ def main() -> int:
     path = Path(args.data)
     data, n = compare(json.loads(path.read_text()), args.top)
     print(f"compared with {n} Billboard songs")
-    for m in data["comparisons"]["matches"]:
+    for m in data["comparisons"].get("matches", []):
         if m["source"] != SOURCE:
             continue
         print(f"\n{m.get('overall_similarity', '-')}  {m['title']} — {m['artist']} ({m['year']})")

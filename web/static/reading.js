@@ -306,11 +306,13 @@ function renderReading(DATA, IDENTITY, page) {
   function comparisonsBlock() {
     const comp = DATA.comparisons, pc = DATA.population_context;
     const b = el("section", { class: "block" }, el("h2", {}, "Songs that line up with yours"));
-    if (!comp.available) { b.append(el("p", { class: "unavailable" }, comp.reason_if_unavailable)); return b; }
-    b.append(el("p", {}, "We compared your song with two collections of songs that people annotated by hand. " +
-      "These are likenesses in how the chords move and how long the parts are. They are not about sound, lyrics or quality."));
-    b.append(el("p", {}, "The chord comparison follows how far each chord moves to the next, so it holds " +
-      "whichever key your song is heard in."));
+    if (!comp.available) b.append(el("p", { class: "unavailable" }, comp.reason_if_unavailable));
+    if (comp.available) {
+      b.append(el("p", {}, "We compared your song with two collections of songs that people annotated by hand. " +
+        "These are likenesses in how the chords move and how long the parts are. They are not about sound, lyrics or quality."));
+      b.append(el("p", {}, "The chord comparison follows how far each chord moves to the next, so it holds " +
+        "whichever key your song is heard in."));
+    }
 
     const groups = [
       { source: "McGill Billboard", prefix: "McGill Billboard", heading: basis => {
@@ -319,9 +321,9 @@ function renderReading(DATA, IDENTITY, page) {
       { source: "Harmonix", prefix: "Harmonix Set", heading: () => "Western pop songs (Harmonix Set)" },
     ];
     for (const g of groups) {
-      const matches = comp.matches.filter(m => m.source === g.source);
-      if (!matches.length) continue;
+      const matches = (comp.matches || []).filter(m => m.source === g.source);
       const stmts = pc.available ? pc.statements.filter(s => s.basis.startsWith(g.prefix)) : [];
+      if (!matches.length && !stmts.length) continue;
       const box = el("div", { class: "corpus" }, el("h3", {}, g.heading(stmts.length ? stmts[0].basis : "")));
       if (stmts.length) box.append(el("p", { class: "note" }, stmts[0].basis));
       for (const s of stmts) box.append(el("p", {}, s.statement));
