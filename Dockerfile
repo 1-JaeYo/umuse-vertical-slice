@@ -22,12 +22,15 @@ RUN mkdir -p /opt/vamp/plugins /opt/vamp/licenses \
 FROM python:3.14-slim-bookworm
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     UMUSE_HOSTED=1 UMUSE_DATA_DIR=/data UMUSE_VAULT=/data/vault \
-    UMUSE_VAMP_DIR=/opt/vamp OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libatomic1 libgomp1 \
+    UMUSE_VAMP_DIR=/opt/vamp OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 HF_HOME=/models/huggingface
+RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 libatomic1 libgomp1 ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+ARG UMUSE_WITH_SEPARATION=0
+COPY requirements.txt requirements-separation.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+    && if [ "$UMUSE_WITH_SEPARATION" = "1" ]; then pip install --no-cache-dir -r requirements.txt -r requirements-separation.txt; fi
 COPY --from=vamp-build /opt/vamp /opt/vamp
 COPY gunicorn.conf.py .
 COPY scripts/ scripts/

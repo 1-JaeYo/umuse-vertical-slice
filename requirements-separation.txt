@@ -1,0 +1,4 @@
+# Optional CPU-only separation image. The baseline requirements remain pinned.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+demucs==4.1.0

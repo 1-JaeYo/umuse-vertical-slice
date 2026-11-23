@@ -106,3 +106,13 @@ test container**, completing in about 10 seconds; container peak memory was appr
 402 MiB. This is one resource measurement, not a guaranteed limit or an accuracy score.
 No existing participant recordings, raw analysis, results or screenshots were uploaded.
 The original local vault and reference files remain untouched. No paid subscription was added.
+
+## Optional Sprint 2 features (not deployed)
+
+The local implementation adds default-off separation, vocal melody and timbre boundaries.
+Production remains on its existing configuration. `UMUSE_WITH_SEPARATION=1` is an optional
+Docker **build argument** for dependencies; `UMUSE_SEPARATION=1` and `UMUSE_MELODY=1` are
+separate runtime choices and still require per-recording permission. The image contains
+no model weights. There is no runtime download fallback. Linux timing, model terms and
+provisioning, Railway resource/request limits and human isolation-quality checks remain
+open. See [the implementation ledger](docs/SPRINT2-IMPLEMENTATION.md) before enabling anything.

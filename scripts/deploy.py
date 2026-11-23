@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ["Dockerfile", ".dockerignore", "requirements.txt", "gunicorn.conf.py"]
+FILES = ["Dockerfile", ".dockerignore", "requirements.txt", "requirements-separation.txt", "gunicorn.conf.py"]
 
 
 def bundle(destination):
