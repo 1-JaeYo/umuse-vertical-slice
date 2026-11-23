@@ -12,7 +12,7 @@ and record their own music. Choose a track, click Analyze, and the page shows:
   structure) and Harmonix (structure only). Every score comes with the evidence behind it,
   with timestamps in both songs.
 
-Melody is shown as not available yet. Local mode runs on this computer. The optional private
+Melody is unavailable by default; the optional Sprint 2 path is documented below. Local mode runs on this computer. The optional private
 Railway deployment runs the same pipeline on the server; it calls no external analysis service.
 
 Built for Minerva CP193 (capstone), round one of user testing. The rules the app follows, above
@@ -154,3 +154,40 @@ docker build --platform linux/amd64 -t umuse .
 The Docker build uses Python 3.14 and the existing Essentia version, compiles Chordino for Linux
 from the same source revisions, and includes only app code and the public annotation corpora.
 Participant recordings, results, screenshots and research reference files are excluded.
+
+## Sprint 2 experimental path
+
+The new vocal-melody and timbre-boundary paths are off by default. They are research
+estimates and have not been checked against a musician's transcription. Existing readings
+still open, including readings where melody is unavailable.
+
+With the existing isolated Demucs installation and offline model cache configured:
+
+```sh
+UMUSE_SEPARATION=1 UMUSE_MELODY=1 UMUSE_TIMBRE_BOUNDARIES=1 \
+UMUSE_DEMUCS_PYTHON="$HOME/demucs-env/bin/python" \
+HF_HOME="$HOME/demucs-timing/models/huggingface" \
+python3 web/app.py
+```
+
+Select **Include experimental vocal melody** only with permission covering temporary
+vocal separation and retained melody estimates. The stem is deleted after processing.
+A failed vocal step leaves the rest of the reading available. The optional sketch checkbox
+skips reference-song matching for an excerpt. All processing stays in the existing app.
+
+For an isolated verification preview, set `UMUSE_DATA_DIR`, `UMUSE_VAULT` and `UMUSE_PORT`
+to separate test paths and a free local port. Never point a test fixture at participant storage.
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 tests/render_fixtures.py /private/tmp/umuse-visual-check
+```
+
+The optional Linux image is built with:
+
+```sh
+docker build --platform linux/amd64 --build-arg UMUSE_WITH_SEPARATION=1 -t umuse-sprint2 .
+```
+
+That build does not package model weights or enable the features. The separate offline
+model and hosting gates are recorded in [Sprint 2 implementation](docs/SPRINT2-IMPLEMENTATION.md).

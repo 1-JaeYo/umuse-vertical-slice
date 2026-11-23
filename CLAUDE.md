@@ -67,7 +67,7 @@ under both.
 - **Structure** — where the song's sections start and end, and where the opening of an earlier section is
   heard again. Sections are **not named**. No intro, verse or chorus.
 - **Tempo** — BPM and beat confidence only, because harmony timing depends on them.
-- **Melody** — shown as unavailable, with the reason. Deferred to Sprint 2.
+- **Melody in round one** — unavailable, with the reason. Sprint 2 adds the optional experimental path documented below; old readings retain their original status.
 
 The mix (loudness, dynamics, brightness, width) is **deferred to Sprint 2** and does not appear
 anywhere in the data or on the page. The same goes for syncopation and microtiming.
@@ -284,6 +284,8 @@ web/app.py                    the local web app (Flask): upload -> intake -> pip
 web/static/                   index.html, app.js/app.css (upload form), reading.js/reading.css (results design)
 results/<code>.json           the app's analysis, Chordino chords (git-ignored)
 COPY.md                       page copy with the JSON field behind every line
+docs/PROCESS.md               decisions, parameter evidence, evaluation limits and validation ledger
+docs/prompts/                 earlier Sprint 2 implementation briefs; see current implementation ledger
 scripts/evaluate.py           scores parts, chords and key against a by-ear transcription (reference/<code>.truth.json)
 reference/<code>.truth.json   the by-ear transcription evaluate.py scores against (template: evaluate.py --template <code>)
 ```
@@ -307,3 +309,39 @@ upload or `intake.py` → `analyse.py` → `convert.py` → `structure.py` → `
   Supporting Linux is a packaging change, not evidence of better musical accuracy.
 - The shared researcher sign-in is for supervised research; it does not isolate different artists
   from each other. Do not advertise this as a public self-service multi-user platform.
+
+## Sprint 2 implementation (23 November 2026)
+
+The current request authorizes implementing the Sprint 2 plan. Earlier round-one results
+and the static historical reference remain evidence of that version. The briefs in
+`docs/prompts/` record the earlier proposal, not a prohibition on this implementation.
+
+- Optional vocal analysis uses `UMUSE_SEPARATION=1` and `UMUSE_MELODY=1` together. Both
+  default off. The researcher must explicitly select the permission checkbox on each run;
+  record actual artist consent separately. No checkbox selection is inferred from a prior run.
+- Demucs runs in a bounded offline subprocess, using an already provisioned model. It writes
+  only a temporary vocal stem beneath the configured data root. The stem is deleted after
+  extraction or failure. No runtime model downloads, accompaniment retention or audio edits.
+- Melody may be available. Its only findings are timestamped phrase pitch span, sustained-note
+  count per elapsed phrase second, phrase duration and relative pitch movement. Every feature
+  retains available/reason_if_unavailable. Show experimental status and uncertainty beside it.
+  Raw pitch frames stay private. Never describe the span as the singer's ability.
+- Missing permission, model failure, timeout, silence or unusable pitch leaves melody
+  unavailable with a real reason. Valid original-recording analysis still returns.
+- `UMUSE_TIMBRE_BOUNDARIES=1` optionally adds beat-synchronous MFCCs to boundary detection.
+  It defaults off and adds no mix findings. Returning openings still use chroma. The weight
+  is experimental; no improvement claim exists without an independent reference.
+- The native “short sketch or excerpt” checkbox records an explicit researcher choice.
+  Such runs describe the supplied excerpt and skip corpus matches. Duration alone never
+  establishes whether the artist meant the recording to be a finished song.
+- New readings record local/hosted processing location. Do not infer a storage history for
+  old readings lacking that metadata. Comparisons explain their dimensions before scores.
+- `tests/render_fixtures.py` produces conspicuously labelled synthetic UI checks outside real
+  results/data. Normal validation/build reject fixture wrappers. No identity lookup there.
+- `requirements-separation.txt` and the optional Docker build argument install dependencies
+  only. Model weights stay out of the image pending their separate terms and provisioning.
+  Keep production features off until Linux, resource, consent and listening gates are met.
+
+See `docs/SPRINT2-IMPLEMENTATION.md` for verified work, commands and remaining gates. Human
+transcriptions, consent, interviews, work hours, report submission and deployment cannot be
+replaced by software tests or fictional evidence.
