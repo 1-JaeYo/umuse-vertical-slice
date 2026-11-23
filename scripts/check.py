@@ -61,13 +61,15 @@ class Checker:
         if not isinstance(obj, dict):
             self.fail(path, f"expected an object, got {type(obj).__name__}")
             return False
+        complete = True
         for k in required:
             if k not in obj:
                 self.fail(f"{path}.{k}", "missing")
+                complete = False
         for k in obj:
             if k not in required and k not in optional and k != "_comment":
-                self.fail(f"{path}.{k}", "not in the round-one schema (deferred or unknown field)")
-        return True
+                self.fail(f"{path}.{k}", "not in the supported schema (deferred or unknown field)")
+        return complete
 
     def text(self, obj, key, path):
         v = obj.get(key)
@@ -125,8 +127,13 @@ class Checker:
     def track(self, t):
         p = "track"
         # Identity lives only in the private vault; the data names the track by code.
-        if not self.keys(t, p, ["code", "duration_seconds", "analysed_on", "pipeline"], ["notes"]):
+        if not self.keys(t, p, ["code", "duration_seconds", "analysed_on", "pipeline"],
+                         ["notes", "kind", "processing_location"]):
             return
+        if "kind" in t and t["kind"] != "sketch":
+            self.fail(f"{p}.kind", "must be sketch, or omitted when not specified")
+        if "processing_location" in t and t["processing_location"] not in ("local", "hosted"):
+            self.fail(f"{p}.processing_location", "must be local or hosted")
         if not CODE.match(str(t.get("code", ""))):
             self.fail(f"{p}.code", f"must be a participant code like p01, got {t.get('code')!r}")
         for k in ("pipeline", "notes"):
@@ -275,7 +282,8 @@ class Checker:
             return
         settings = s.get("settings", {})
         if not isinstance(settings, dict) or any(
-                not isinstance(v, (str, int, float)) or isinstance(v, bool) for v in settings.values()):
+                not isinstance(v, (str, int, float)) or isinstance(v, bool)
+                or (isinstance(v, (int, float)) and not math.isfinite(v)) for v in settings.values()):
             self.fail(f"{p}.settings", "must map setting names to numbers or text")
         sections = s.get("sections")
         if not isinstance(sections, list) or not sections:
@@ -312,12 +320,77 @@ class Checker:
         self.times(g, "beats_seconds", p)
 
     def melody(self, m):
-        # Melody is deferred to Sprint 2; nothing about it may be shown yet.
         p = "music.melody"
-        if isinstance(m, dict) and m.get("available") is True:
-            self.fail(f"{p}.available", "melody is deferred to Sprint 2 and must be unavailable")
+        if not self.availability(m, p, ["source", "phrases"]):
             return
-        self.availability(m, p, [])
+        src, sp = m.get("source"), f"{p}.source"
+        lo = hi = None
+        if self.keys(src, sp, ["tool", "version", "separator", "separator_version", "model",
+                               "covers_seconds", "settings"]):
+            if src.get("tool") not in ("Essentia PitchYinProbabilistic", "Essentia PredominantPitchMelodia"):
+                self.fail(f"{sp}.tool", "unknown vocal pitch extractor")
+            for key in ["version", "separator_version"]:
+                self.text(src, key, sp)
+            if src.get("separator") != "Demucs" or src.get("model") != "htdemucs":
+                self.fail(sp, "unsupported separator or model")
+            span = src.get("covers_seconds")
+            if isinstance(span, list) and len(span) == 2:
+                lo, hi = [self.time(v, f"{sp}.covers_seconds[{i}]") for i, v in enumerate(span)]
+                if lo is not None and hi is not None and lo >= hi:
+                    self.fail(f"{sp}.covers_seconds", "start must come before end")
+            else:
+                self.fail(f"{sp}.covers_seconds", "must be [start, end]")
+            settings = src.get("settings")
+            names = ["sample_rate", "hop_size", "min_note_seconds", "pitch_change_semitones",
+                     "phrase_gap_seconds", "min_phrase_seconds", "contour_change_semitones"]
+            if self.keys(settings, f"{sp}.settings", names):
+                for key in names:
+                    value = self.number(settings, key, f"{sp}.settings", lo=0)
+                    if value == 0:
+                        self.fail(f"{sp}.settings.{key}", "must be positive")
+                    if key in ("sample_rate", "hop_size") and value is not None and not isinstance(value, int):
+                        self.fail(f"{sp}.settings.{key}", "must be an integer")
+        phrases = m.get("phrases")
+        if not isinstance(phrases, list) or not phrases:
+            self.fail(f"{p}.phrases", "must be a non-empty list")
+            return
+        previous = None
+        for i, phrase in enumerate(phrases):
+            pp = f"{p}.phrases[{i}]"
+            if not self.keys(phrase, pp, ["start_seconds", "end_seconds", "range", "density", "length", "contour"]):
+                continue
+            a = self.time(phrase.get("start_seconds"), f"{pp}.start_seconds")
+            b = self.time(phrase.get("end_seconds"), f"{pp}.end_seconds")
+            if a is not None and b is not None:
+                if a >= b:
+                    self.fail(pp, "start must come before end")
+                if previous is not None and a < previous:
+                    self.fail(f"{pp}.start_seconds", "phrases must be ordered and non-overlapping")
+                if lo is not None and hi is not None and not lo <= a < b <= hi:
+                    self.fail(pp, "phrase lies outside the vocal source coverage")
+            previous = b if b is not None else previous
+            live = 0
+            for key, required in [("range", ["span_semitones"]), ("density", ["note_count", "denominator"]),
+                                  ("length", []), ("contour", ["direction", "rule"])]:
+                feature, fp = phrase.get(key), f"{pp}.{key}"
+                if not self.availability(feature, fp, required):
+                    continue
+                live += 1
+                if key == "range":
+                    self.number(feature, "span_semitones", fp, lo=0)
+                elif key == "density":
+                    count = feature.get("note_count")
+                    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+                        self.fail(f"{fp}.note_count", "must be a non-negative integer")
+                    if feature.get("denominator") != "phrase_elapsed_seconds":
+                        self.fail(f"{fp}.denominator", "must be phrase_elapsed_seconds")
+                elif key == "contour":
+                    if feature.get("direction") not in ("rising", "falling", "level", "mixed"):
+                        self.fail(f"{fp}.direction", "unknown relative contour")
+                    if feature.get("rule") != "successive_note_medians_v1":
+                        self.fail(f"{fp}.rule", "unknown contour rule")
+            if not live:
+                self.fail(pp, "an available phrase needs at least one supported finding")
 
     def comparisons(self, c):
         p = "comparisons"

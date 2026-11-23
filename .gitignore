@@ -12,6 +12,8 @@ data/*.json
 *.flac
 reference/
 results/
+work/
+consents/
 tools/vamp/
 
 # system and Python clutter

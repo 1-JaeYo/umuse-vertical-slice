@@ -50,6 +50,7 @@ PEAK_STD = 0.5             # boundary threshold: mean + PEAK_STD * std of novelt
 REPEAT_PERCENTILE = 90     # return threshold: percentile of similarities between all pairs of
                            # RETURN_BEATS-long stretches (the same length as what is compared)
 RETURN_BEATS = 16          # how much of a part's opening is searched for later returns (4 bars)
+TIMBRE_WEIGHT = 0.35       # experimental boundary-feature weight; requires human evaluation
 FRAME_CENTRE_SECONDS = 2048 / 44100  # half of TonalExtractor's 4096-sample frame
 
 
@@ -67,6 +68,31 @@ def beat_chroma(frames, hop, edges):
     x = np.array(rows)
     norms = np.linalg.norm(x, axis=1, keepdims=True)
     return np.divide(x, norms, out=np.zeros_like(x), where=norms > 0)
+
+
+def boundary_features(raw, chroma, edges):
+    """Optional beat-synchronous MFCCs affect boundaries only, not chroma returns."""
+    timbre = raw.get("boundary_timbre")
+    if timbre is None:
+        return chroma, {}
+    frames = np.asarray(timbre["frames"], dtype=float)
+    if frames.ndim != 2 or not len(frames) or not np.isfinite(frames).all():
+        raise ValueError("Boundary timbre frames must be a finite matrix.")
+    centres = np.arange(len(frames)) * timbre["hop_seconds"] + timbre["frame_centre_seconds"]
+    rows = []
+    for a, b in zip(edges, edges[1:]):
+        inside = (centres >= a) & (centres < b)
+        rows.append(frames[inside].mean(axis=0) if inside.any()
+                    else frames[np.argmin(abs(centres - (a+b)/2))])
+    x = np.asarray(rows)
+    scales = x.std(axis=0)
+    x = np.divide(x - x.mean(axis=0), scales, out=np.zeros_like(x), where=scales > 1e-8)
+    norms = np.linalg.norm(x, axis=1, keepdims=True)
+    x = np.divide(x, norms, out=np.zeros_like(x), where=norms > 0)
+    fused = np.hstack([np.sqrt(1 - TIMBRE_WEIGHT) * chroma, np.sqrt(TIMBRE_WEIGHT) * x])
+    return fused, {"boundary_timbre": timbre["tool"], "timbre_weight": TIMBRE_WEIGHT,
+                   "timbre_scaling": "per-coefficient standardisation, unit-normalised per beat",
+                   "timbre_coefficients": frames.shape[1]}
 
 
 def embed(x, m):
@@ -170,10 +196,11 @@ def structure(raw, data):
     x = beat_chroma(raw["hpcp_frames"], raw["hpcp_hop_seconds"], edges)
     ssm = x @ x.T
 
-    rep = repetition_matrix(embed(x, EMBED_BEATS), NEIGHBOUR_FRACTION)
+    features, timbre_settings = boundary_features(raw, x, edges)
+    rep = repetition_matrix(embed(features, EMBED_BEATS), NEIGHBOUR_FRACTION)
     curve = novelty(rep, SMOOTH_BEATS)
     peaks, peak_threshold = boundaries(curve, MIN_SECTION_BEATS, PEAK_STD)
-    peaks = merge_short(peaks, x, len(edges) - 1, MIN_PART_BEATS)
+    peaks = merge_short(peaks, features, len(edges) - 1, MIN_PART_BEATS)
     repeat_threshold = stretch_threshold(ssm, RETURN_BEATS, REPEAT_PERCENTILE)
 
     harmony = data["music"]["harmony"]
@@ -207,10 +234,12 @@ def structure(raw, data):
             "smooth_beats": SMOOTH_BEATS,
             "min_section_beats": MIN_SECTION_BEATS,
             "min_part_beats": MIN_PART_BEATS,
-            "short_parts": "merged into the neighbour with the closest average chroma",
+            "short_parts": "merged into the neighbour with the closest average boundary features",
             "boundary_threshold": round(float(peak_threshold), 4),
-            "repeat_threshold": round(repeat_threshold, 4),
             "return_beats": RETURN_BEATS,
+            **({"repeat_threshold": round(repeat_threshold, 4)} if np.isfinite(repeat_threshold)
+               else {"returns_unavailable": "Too few beats for the configured opening comparison."}),
+            **timbre_settings,
         },
     }
 

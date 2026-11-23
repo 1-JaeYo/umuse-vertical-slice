@@ -5,7 +5,9 @@
     "duration_seconds": "<number>",
     "analysed_on": "<YYYY-MM-DD>",
     "pipeline": "<string: tool and version that produced the analysis>",
-    "notes": "<string, optional: anything unusual about this run>"
+    "notes": "<string, optional: anything unusual about this run>",
+    "kind": "<optional: sketch; omit for unspecified recordings>",
+    "processing_location": "<optional: local | hosted; do not infer for legacy readings>"
   },
   "music": {
     "harmony": {
@@ -112,8 +114,51 @@
       ]
     },
     "melody": {
-      "available": false,
-      "reason_if_unavailable": "<string>"
+      "available": "<boolean; false requires only reason_if_unavailable; true requires source and phrases>",
+      "reason_if_unavailable": "<required only when unavailable; omit source and phrases then>",
+      "source": {
+        "tool": "<Essentia PitchYinProbabilistic | Essentia PredominantPitchMelodia>",
+        "version": "<actual Essentia version>",
+        "separator": "<Demucs>",
+        "separator_version": "<actual installed version>",
+        "model": "<htdemucs>",
+        "covers_seconds": [
+          "<start>",
+          "<end>"
+        ],
+        "settings": {
+          "sample_rate": "<positive number; actual extraction setting>",
+          "hop_size": "<positive number; actual extraction setting>",
+          "min_note_seconds": "<positive number; actual extraction setting>",
+          "pitch_change_semitones": "<positive number; actual extraction setting>",
+          "phrase_gap_seconds": "<positive number; actual extraction setting>",
+          "min_phrase_seconds": "<positive number; actual extraction setting>",
+          "contour_change_semitones": "<positive number; actual extraction setting>"
+        }
+      },
+      "phrases": [
+        {
+          "start_seconds": "<number within coverage>",
+          "end_seconds": "<number greater than start>",
+          "range": {
+            "available": "<boolean>",
+            "span_semitones": "<number; omit and give reason_if_unavailable when false>"
+          },
+          "density": {
+            "available": "<boolean>",
+            "note_count": "<non-negative integer>",
+            "denominator": "<phrase_elapsed_seconds>"
+          },
+          "length": {
+            "available": "<boolean; duration is end_seconds minus start_seconds>"
+          },
+          "contour": {
+            "available": "<boolean>",
+            "direction": "<rising | falling | level | mixed>",
+            "rule": "<successive_note_medians_v1>"
+          }
+        }
+      ]
     }
   },
   "comparisons": {

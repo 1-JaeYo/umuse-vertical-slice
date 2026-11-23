@@ -49,7 +49,7 @@ NUMERALS = {
 LOOP_LENGTH = 4
 MIN_CHORD_BEATS = 0.25
 MIN_SECTION_ENDINGS = 3  # fewer part endings than this can't show what "most parts" end on
-MELODY_REASON = "Melody analysis is scheduled for Sprint 2 and was not run on this track."
+MELODY_REASON = "Vocal melody analysis was not enabled for this analysis."
 
 
 class RawError(ValueError):

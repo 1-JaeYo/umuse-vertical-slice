@@ -27,7 +27,8 @@ TonalExtractor(). Differences, all deliberate:
   ChordsDetectionBeats, one chord per beat from the same chroma frames (experimental in
   Essentia). Key, tempo, beats and chroma always come from Essentia.
 
-Loudness, energy, spectral centroid and MFCC are not computed; the mix is Sprint 2.
+Loudness, energy and spectral centroid are not computed. Optional MFCC frames are
+used only to estimate boundaries, never to populate a mix panel.
 
 The output is the raw input that scripts/convert.py reads.
 """
@@ -155,6 +156,18 @@ def analyse(path, code, detector=DEFAULT_DETECTOR, notes=None):
     }
     if notes:
         raw["notes"] = notes
+    if os.environ.get("UMUSE_TIMBRE_BOUNDARIES") == "1":
+        # Drop the energy coefficient. These frames describe changes of sound for
+        # boundary detection; they are not mix findings or a whole-track summary.
+        window, spectrum = es.Windowing(type="hann"), es.Spectrum()
+        mfcc = es.MFCC(sampleRate=SAMPLE_RATE, inputSize=TONAL_FRAME // 2 + 1,
+                       numberCoefficients=13)
+        frames = [mfcc(spectrum(window(frame)))[1][1:].tolist()
+                  for frame in es.FrameGenerator(audio, frameSize=TONAL_FRAME,
+                      hopSize=TONAL_HOP, startFromZero=True)]
+        raw["boundary_timbre"] = {"tool": "Essentia MFCC", "frames": frames,
+                                  "hop_seconds": hop_seconds,
+                                  "frame_centre_seconds": TONAL_FRAME / (2 * SAMPLE_RATE)}
     return raw
 
 
