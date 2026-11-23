@@ -30,12 +30,17 @@ class HostingTests(unittest.TestCase):
         cls.env = patch.dict(os.environ, TEST_ENV)
         cls.env.start()
         cls.module = importlib.import_module("web.app")
+        # Other test modules may import storage before this class sets its env.
+        # Patch the actual route binding; never let import order select real results.
+        cls.result_path = patch.object(cls.module, "RESULTS", HOME / "results")
+        cls.result_path.start()
         cls.client = cls.module.app.test_client()
         cls.auth = {"Authorization": "Basic " + base64.b64encode(
             f"{TEST_ENV['UMUSE_USERNAME']}:{TEST_ENV['UMUSE_PASSWORD']}".encode()).decode()}
 
     @classmethod
     def tearDownClass(cls):
+        cls.result_path.stop()
         cls.env.stop()
         SANDBOX.cleanup()
 
@@ -110,3 +115,25 @@ class HostingTests(unittest.TestCase):
         run = subprocess.run([sys.executable, "-c", "import web.app"], env=env, capture_output=True)
         self.assertNotEqual(run.returncode, 0)
         self.assertIn(b"Hosted uMuse requires", run.stderr)
+
+    def test_experimental_choices_are_explicit_and_flag_gated(self):
+        unavailable={'available':False,'reason_if_unavailable':'Synthetic API verification.'}
+        data={'track':{'code':'p01','duration_seconds':30,'analysed_on':'2026-11-23','pipeline':'Synthetic API verification.'},
+              'music':{k:copy.deepcopy(unavailable) for k in ['harmony','structure','groove','melody']},
+              'comparisons':copy.deepcopy(unavailable),'population_context':copy.deepcopy(unavailable)}
+        def submit(**fields):
+            return self.client.post('/analyze',headers=self.auth,data={
+                'audio':(io.BytesIO(b'synthetic permission verification'),'test.wav'),**fields})
+        with patch.object(self.module,'readable'), patch.object(self.module,'run',return_value=(data,[])) as run, \
+             patch.object(self.module,'file_in_vault',return_value=('p99',HOME/'synthetic.wav',False)), \
+             patch.object(self.module.vault,'identity',return_value={'artist':'','title':'Synthetic verification'}):
+            with patch.dict(os.environ,{'UMUSE_SEPARATION':'0','UMUSE_MELODY':'1'}):
+                self.assertNotIn(b'name=\'vocal_consent\'',self.client.get('/',headers=self.auth).data)
+                self.assertEqual(submit(vocal_consent='yes').status_code,200)
+                self.assertNotIn('vocal_consent',run.call_args.kwargs)
+            with patch.dict(os.environ,{'UMUSE_SEPARATION':'1','UMUSE_MELODY':'1'}):
+                self.assertIn(b'name=\'vocal_consent\'',self.client.get('/',headers=self.auth).data)
+                self.assertEqual(submit().status_code,200)
+                self.assertFalse(run.call_args.kwargs['vocal_consent'])
+                self.assertEqual(submit(vocal_consent='yes',track_kind='sketch').status_code,200)
+                self.assertEqual(run.call_args.kwargs,{'vocal_consent':True,'track_kind':'sketch'})

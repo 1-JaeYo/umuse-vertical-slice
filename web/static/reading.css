@@ -208,3 +208,8 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
   }
+
+/* Timestamped vocal phrases use the same reading surface as the existing findings. */
+.melody-phrase { margin-top: 1.8rem; padding-top: 1rem; border-top: 1px solid var(--accent-line); }
+.melody-phrase h3 { font-size: 1.1rem; }
+.melody-phrase .plain li { margin: .7rem 0; }

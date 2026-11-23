@@ -104,6 +104,8 @@ function renderReading(DATA, IDENTITY, page) {
     el("p", { class: "intro" }, "This is a reading of your song's chords and shape, made by software. Each finding " +
       "says where in the song it happens. Where the software couldn't work something out, this page says so."));
   page.append(head);
+  if (DATA.track.kind === "sketch") head.append(el("p", { class: "hedge" },
+    "This recording was marked as a short sketch or excerpt. The findings describe only the audio supplied. Reference-song matches were not run."));
   document.title = IDENTITY ? `${IDENTITY.title}: uMuse reading` : `Track ${DATA.track.code}: uMuse reading`;
 
   // ---- harmony ----------------------------------------------------------------------------
@@ -114,7 +116,7 @@ function renderReading(DATA, IDENTITY, page) {
     const whole = from <= 0 && to >= DATA.track.duration_seconds - 1;
     const local = src.tool !== "Moises";  // Essentia or Chordino, run by uMuse
     const kr = harmony.key_reading, keyName = `${harmony.key} ${harmony.mode}`;
-    const b = el("section", { class: "block" }, el("h2", {}, "The chords that repeat"));
+    const b = el("section", { class: "block" }, el("h2", {}, harmony.loop ? "The chords that repeat" : "The chords"));
 
     if (harmony.loop) {
       const starts = harmony.loop.occurs_at_seconds;
@@ -133,7 +135,7 @@ function renderReading(DATA, IDENTITY, page) {
     const reasons = r => {
       const by = r.supported_by, out = [];
       const tests = by.filter(x => x.endsWith("key profile")).length;
-      if (tests) out.push(`${tests === 3 ? "all three" : tests} key test${tests === 1 ? "" : "s"} point there`);
+      if (tests) out.push(`${tests === 3 ? "all three" : tests} key test${tests === 1 ? " points" : "s point"} there`);
       if (by.includes("key shown by Moises")) out.push("Moises shows it");
       if (by.includes("most-heard chord") && kr.most_heard)
         out.push(`the chord heard longest (${kr.most_heard.degree}) is its home chord`);
@@ -284,7 +286,7 @@ function renderReading(DATA, IDENTITY, page) {
     const short = secs.filter(s => s.end_seconds - s.start_seconds < SHORT_SECTION_SECONDS).length;
     if (secs.length > 1) {
       b.append(el("p", { class: "hedge" }, "Where one section ends and the next begins is the software's estimate." +
-        (short ? ` ${short} of the ${secs.length} sections are shorter than ${SHORT_SECTION_SECONDS} seconds, and some of them may belong together.` : "")));
+        (short ? ` ${short} of the ${secs.length} sections ${short === 1 ? "is" : "are"} shorter than ${SHORT_SECTION_SECONDS} seconds, and some of them may belong together.` : "")));
     } else if (short) {
       b.append(el("p", { class: "hedge" }, `This section is shorter than ${SHORT_SECTION_SECONDS} seconds.`));
     }
@@ -305,8 +307,31 @@ function renderReading(DATA, IDENTITY, page) {
   page.append(tempoBlock());
 
   // ---- melody -----------------------------------------------------------------------------
-  page.append(music.melody.available ? null : el("section", { class: "block" },
-    el("h2", {}, "Melody: not analysed yet"), el("p", { class: "unavailable" }, music.melody.reason_if_unavailable)));
+  function melodyBlock() {
+    const melody = music.melody;
+    if (!melody.available) return unavailableBlock("Melody: not analysed yet", melody.reason_if_unavailable);
+    const b = el("section", { class: "block melody" }, el("h2", {}, "The vocal melody"),
+      el("p", { class: "hedge" }, "These are experimental estimates from a separated vocal recording. " +
+        "They have not been checked by a musician. Breaths, backing vocals and instruments left in the recording can affect them."));
+    const phraseClock = s => { const ticks = Math.round(s * 10);
+      return `${Math.floor(ticks / 600)}:${fixed((ticks % 600) / 10, 1).padStart(4, "0")}`; };
+    for (const p of melody.phrases) {
+      const seconds = p.end_seconds - p.start_seconds;
+      const section = el("div", { class: "melody-phrase" },
+        el("h3", {}, `Estimated phrase around ${phraseClock(p.start_seconds)}–${phraseClock(p.end_seconds)}`));
+      const lines = el("ul", { class: "plain" });
+      const feature = (name, value, words) => lines.append(el("li", {}, value.available
+        ? words() : `${name}: not available. ${value.reason_if_unavailable}`));
+      feature("Pitch span", p.range, () => `Pitch span: about ${fixed(p.range.span_semitones, 1)} semitones between the lowest and highest sustained notes the software kept. Twelve semitones make an octave.`);
+      feature("Note density", p.density, () => `Note density: ${p.density.note_count} estimated sustained notes over ${fixed(seconds, 1)} seconds, about ${fixed(p.density.note_count / seconds, 1)} notes per second. The time includes gaps inside this phrase.`);
+      feature("Phrase length", p.length, () => `Phrase length: about ${fixed(seconds, 1)} seconds.`);
+      const directions = { rising: "mostly rises", falling: "mostly falls", level: "stays near one pitch", mixed: "rises and falls" };
+      feature("Pitch movement", p.contour, () => `Pitch movement: ${directions[p.contour.direction]}.`);
+      section.append(lines); b.append(section);
+    }
+    return b;
+  }
+  page.append(melodyBlock());
 
   // ---- comparisons ------------------------------------------------------------------------
   function dimensionLine(name, d) {
@@ -317,11 +342,11 @@ function renderReading(DATA, IDENTITY, page) {
 
   function comparisonsBlock() {
     const comp = DATA.comparisons, pc = DATA.population_context;
-    const b = el("section", { class: "block" }, el("h2", {}, "Songs that line up with yours"));
+    const b = el("section", { class: "block" }, el("h2", {}, "Matches in chord movement and section length"),
+      el("p", {}, "Chords compares the distances between successive chord roots. Shape compares the lengths of sections in order. " +
+        "Each match below is limited to those patterns; its evidence shows where they line up."));
     if (!comp.available) b.append(el("p", { class: "unavailable" }, comp.reason_if_unavailable));
     if (comp.available) {
-      b.append(el("p", {}, "We compared your song with two collections of songs that people annotated by hand. " +
-        "These are likenesses in how the chords move and how long the sections are. They are not about sound, lyrics or quality."));
       b.append(el("p", {}, "The chord comparison follows how far each chord moves to the next, so it holds " +
         "whichever key your song is heard in."));
     }
@@ -356,9 +381,17 @@ function renderReading(DATA, IDENTITY, page) {
 
   // ---- footer -----------------------------------------------------------------------------
   const src = harmony.available ? harmony.chord_source : null;
-  page.append(el("footer", {}, src && src.tool !== "Essentia" && src.observed_on
+  const footer = el("footer", {}, src && src.tool !== "Essentia" && src.observed_on
     ? `Chords read from ${src.tool} on ${src.observed_on}. Key, tempo and sections from the uMuse analysis, run ${DATA.track.analysed_on}.`
     : src && src.tool === "Chordino"
       ? `Chords by Chordino; key, tempo and sections from the uMuse analysis, run ${DATA.track.analysed_on}.`
-      : `Chords, key, tempo and sections from the uMuse analysis, run ${DATA.track.analysed_on}.`));
+      : `Chords, key, tempo and sections from the uMuse analysis, run ${DATA.track.analysed_on}.`);
+  const location = DATA.track.processing_location;
+  if (location === "local") footer.append(el("p", {}, "This recording was analysed on this computer. Its uploaded copy and results are stored in the local private vault and analysis folders."));
+  if (location === "hosted") footer.append(el("p", {}, "This recording was analysed on the hosted uMuse service. Its uploaded copy and results are stored on the service's private volume."));
+  if (music.melody.available) {
+    const m = music.melody.source;
+    footer.append(el("p", {}, `Vocal separation: ${m.separator} ${m.separator_version}, ${m.model}. Pitch estimates: ${m.tool} ${m.version}.`));
+  }
+  page.append(footer);
 }

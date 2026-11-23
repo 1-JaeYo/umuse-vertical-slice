@@ -205,3 +205,11 @@ body > main { position: relative; z-index: 1; }
 .session .results { margin-top: 0; }
 .session .results > header { padding-top: 0; border-top: 0; }
 .session .app-head { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--accent-line); }
+
+/* Real, optional processing choices; native checkboxes retain keyboard access. */
+.sketch-choice, .vocal-choice { margin: 1.3rem 0; }
+.sketch-choice label, .vocal-choice label { display: flex; gap: .7rem; align-items: flex-start; }
+.sketch-choice input[type=checkbox], .vocal-choice input[type=checkbox] {
+  width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin: .15rem 0 0;
+  accent-color: var(--accent-deep);
+}

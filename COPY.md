@@ -3,9 +3,9 @@
 The page is drawn by `web/static/reading.js`, which both the app and the static reference use.
 Change the wording here first, then in `reading.js`.
 
-**Current as of 2026-11-16.** The values come from the app's analysis of p01, `results/p01.json`
+**Copy documentation updated 2026-11-22; findings last refreshed 2026-11-16.** The values come from the app's analysis of p01, `results/p01.json`
 (Chordino chords, 7 sections, 16-move chord scoring). This update refreshes comparison output only; the stored audio analysis is unchanged.
-Update sections 1 and 4 when the findings change.
+Update sections 1 and 4 when the findings change. No audio analysis or corpus sweep was rerun for the documentation update.
 
 The static reference (`data/p01.json`, `reference/p01.static-mockup.html`) uses the same copy. It
 differs only where its Moises chords differ, listed at the end of section 4.
@@ -156,46 +156,55 @@ Template constants, not findings: rows of 15 s (ROW_SECONDS), the 10-second shor
 
 **Static reference (data/p01.json) differences:** chords from Moises, 0:00–1:00 only, with the coverage note. Key G major, not ambiguous: only one section ending falls inside the minute, below the minimum of 3. Its Billboard matches are Hungry Eyes 0.67, Deeper Shade Of Soul 0.63, Count On Me 0.62, Surfin' Safari 0.60 and Promises 0.59. Sections, tempo and Harmonix are the same as the app's.
 
-## 5. Open decisions and what has been checked
+## 5. Display constants and process references
 
-**Settings and how sure we are of them**
+Parameter choices, the shape-guard measurement, boundary limitations and evaluation status
+have moved to [Process Documentation](docs/PROCESS.md). The existing section-5 pointers remain
+valid through this section. In that document, see [Decisions and their evidence](docs/PROCESS.md#decisions-and-their-evidence),
+[Boundary and return limitations](docs/PROCESS.md#boundary-and-return-limitations) and
+[Evaluation status](docs/PROCESS.md#evaluation-status).
 
-**Minimum sections for a shape comparison: 3 (`MIN_SECTIONS_TO_COMPARE`).** I took the first
-n annotated section lengths in bars from every fifth Harmonix entry with enough sections,
-then ran the existing shape matcher against every other Harmonix entry. The table pools
-all query–target pairs for each n.
+Copy/display constants remain here:
 
-| Query sections | Perfect matches / pairs | Share |
-|---:|---:|---:|
-| 1 | 103,368 / 166,713 | 62.00% |
-| 2 | 45,629 / 166,713 | 27.37% |
-| 3 | 19,618 / 166,713 | 11.77% |
-| 4 | 10,483 / 166,713 | 6.29% |
-| 5 | 5,711 / 166,713 | 3.43% |
-| 6 | 3,765 / 165,802 | 2.27% |
+- Timeline rows: ROW_SECONDS = 15 seconds.
+- Short-section caution: SHORT_SECTION_SECONDS = 10 seconds.
+- Beat-confidence band edges: 1, 1.5 and 3.5; the documented scale maximum is 5.32.
+  These bands describe the tracker and are not probability percentages.
+- Low-key-fit wording: KEY_FIT_CAUTION = 0.5. The value is not displayed; it selects a caution.
+- Shape eligibility: MIN_SECTIONS_TO_COMPARE = 3, imported by the comparison scripts and validator.
+  The generated unavailable reason uses the actual section count and this minimum.
 
-Three sections keeps a short sequence eligible while avoiding scores based on just one or
-two lengths. A perfect score can still occur and only describes the match under the length rule.
+Wording still needs round-two comprehension evidence: “sections”, a chord run that “appears”,
+and a section opening “heard again”. A chord run may repeat inside a section even when no
+opening stands out in a later section. Beat-confidence scales and “chord moves” also need
+checking with artists. No human-transcription accuracy result is recorded.
 
-- **Minimum section length: 4 bars (structure.py MIN_PART_BEATS = 16).** Only 4.0% of hand-annotated Harmonix sections and 5.6% of Billboard sections are shorter. On p01, any minimum from 16 to 24 beats gives identical sections, returns and matches; 8 or 12 change all of them.
-- **Chord window: 16 moves (billboard.py HARMONY_WINDOW_MOVES).** This is a choice of what to compare, so no transcription can confirm it. *Hungry Eyes* is the top match at 8, 12, 16 and 24 moves, and only drops at 32. The songs below it change with the window.
-- **Key flag needs at least 3 section endings (convert.py MIN_SECTION_ENDINGS).** On p01 the E-minor flag rests on 4 of 7 endings. At 12-beat sections it would be 5 of 10 and the flag would go. Treat it as borderline. The researcher's pre-session key from the artist settles it.
+## 6. Sprint 2 copy and field mapping
 
-**Sections vs Moises in the first minute.** The analysis finds the boundary at 0:34 that Moises shows, but not the ones at 0:17 and 0:51. The novelty curve has only a weak peak at 0:17 (0.50 against a threshold of 0.58) and none at 0:51, and its strongest early peaks are at 0:03 and 0:42. The song repeats one chord loop, so its sections differ in arrangement (voice, drums, texture) more than in chords, and the chord-based features can't hear that. Lowering the threshold would add wrong boundaries too. A real fix would add sound-colour (timbre) features to the boundary search: a scope decision, because the mix is deferred.
+These lines describe optional, experimental analysis. They do not establish accuracy.
 
-**Checking against a human transcription.** `scripts/evaluate.py` scores the sections (precision, recall and F1, within 1 bar), the chords (time agreement on root and major/minor) and the key against a by-ear transcription. `--sweep` re-scores other minimum section lengths:
+| Line | Source |
+|---|---|
+| This recording was marked as a short sketch or excerpt. The findings describe only the audio supplied. Reference-song matches were not run. | track.kind = sketch |
+| The vocal melody | music.melody.available = true |
+| These are experimental estimates from a separated vocal recording. They have not been checked by a musician. Breaths, backing vocals and instruments left in the recording can affect them. | fixed limitation next to available melody |
+| Estimated phrase around {start}–{end} | melody.phrases[].start_seconds, end_seconds; displayed to a tenth of a second with “around” |
+| Pitch span: about {span} semitones between the lowest and highest sustained notes the software kept. Twelve semitones make an octave. | phrases[].range.span_semitones |
+| Note density: {count} estimated sustained notes over {seconds} seconds, about {rate} notes per second. The time includes gaps inside this phrase. | density.note_count divided by end_seconds − start_seconds; denominator = phrase_elapsed_seconds |
+| Phrase length: about {seconds} seconds. | end_seconds − start_seconds, only when length.available |
+| Pitch movement: mostly rises / mostly falls / stays near one pitch / rises and falls. | contour.direction; rule successive_note_medians_v1 |
+| Pitch span / Note density / Phrase length / Pitch movement: not available. {reason} | feature.available = false, reason_if_unavailable |
+| Melody: not analysed yet. {reason} | legacy melody.available = false; preserve its actual reason |
+| Matches in chord movement and section length | comparisons heading |
+| Chords compares the distances between successive chord roots. Shape compares the lengths of sections in order. Each match below is limited to those patterns; its evidence shows where they line up. | fixed method explanation before scores |
+| This recording was analysed on this computer. Its uploaded copy and results are stored in the local private vault and analysis folders. | track.processing_location = local |
+| This recording was analysed on the hosted uMuse service. Its uploaded copy and results are stored on the service's private volume. | track.processing_location = hosted |
+| Vocal separation: {separator} {separator_version}, {model}. Pitch estimates: {tool} {version}. | melody.source; available melody only |
 
-    python scripts/evaluate.py --template p01 > reference/p01.truth.json   # fill in by ear
-    python scripts/evaluate.py reference/p01.truth.json --sweep
+No storage location is inferred for legacy readings with no processing_location field.
+No range, density, duration or contour is inferred for an unavailable feature. These
+operational phrase settings need independent transcription and listening checks.
 
-Mechanics are verified with the Moises reading as a stand-in, not as truth: Moises against itself scores 100% on chords, and Chordino 64%. On 0:00–1:00 sections it gives F1 0.50 at 16 beats against 0.40 at 8. No human transcription of p01 exists yet.
-
-**Wording after round one.** Artists heard "part" as an instrument part and found "starts"
-and "comes back" ambiguous. The page now says "section", shows where a chord run "appears",
-and describes section openings as "heard again". The no-return explanation makes clear
-that a chord run can repeat within a section even when no opening stands out elsewhere.
-
-**Wording still to confirm**
-- The key-fit figure was removed after artists read it as a percentage, which made the competing key readings harder to understand. Below KEY_FIT_CAUTION (0.5), the page shows a caution in words. The underlying value and the key-ambiguity explanation are retained.
-- Beat-confidence band edges come from the tracker's documentation, not from the JSON.
-- "Chord moves" is the plainest wording found for distances between chord roots.
+The harmony heading is “The chords that repeat” only when `harmony.loop` exists;
+otherwise it is “The chords”. Available melody time labels round to tenths with
+minute rollover handled before formatting. Rounding does not change the stored times.

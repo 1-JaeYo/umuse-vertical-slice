@@ -34,11 +34,12 @@ from intake import file_in_vault  # noqa: E402
 from check import check  # noqa: E402
 from pipeline import PipelineError, readable, run  # noqa: E402
 from storage import RESULTS  # noqa: E402
+from separation import melody_enabled, cleanup_abandoned  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 ALLOWED = {".mp3", ".wav", ".aif", ".aiff", ".flac", ".m4a"}
 MAX_MB = 200
-HOST, PORT = "127.0.0.1", 8765
+HOST, PORT = "127.0.0.1", int(os.environ.get("UMUSE_PORT", "8765"))
 HOSTED = os.environ.get("UMUSE_HOSTED") == "1"
 USERNAME = os.environ.get("UMUSE_USERNAME", "")
 PASSWORD = os.environ.get("UMUSE_PASSWORD", "")
@@ -55,6 +56,7 @@ if HOSTED:
     # Railway terminates HTTPS at its proxy. Do not trust a forwarded host.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=0)
 busy = threading.Lock()
+cleanup_abandoned()
 
 
 def problem(status, message, action, details=None):
@@ -105,7 +107,12 @@ def app_shell():
     html = (STATIC / "index.html").read_text()
     description = ("The file is uploaded to this private uMuse server for analysis. Only upload music "
                    "you have permission to process here. " if HOSTED else "The analysis runs on this computer: ")
-    return Response(html.replace("<!-- __UMUSE_PROCESSING_LOCATION__ -->", description), mimetype="text/html")
+    option = ("<div class='field vocal-choice'><label><input type='checkbox' name='vocal_consent' value='yes'> "
+              "Include experimental vocal melody</label><p class='help'>By selecting this, I confirm permission "
+              "to generate a temporary vocal stem and keep melody estimates with this reading. The stem is "
+              "deleted after analysis. Pitch estimates can be wrong.</p></div>" if melody_enabled() else "")
+    return Response(html.replace("<!-- __UMUSE_PROCESSING_LOCATION__ -->", description)
+                    .replace("<!-- __UMUSE_VOCAL_OPTION__ -->", option), mimetype="text/html")
 
 
 @app.get("/")
@@ -164,7 +171,12 @@ def analyze():
                 return problem(400, f"“{name}” is empty.", "Choose the file again, or export it again from your DAW.")
             readable(temp)  # a file that won't decode never reaches the vault
             code, audio, existing = file_in_vault(temp, artist, title, original_filename=name)
-        data, problems = run(audio, code)
+        options = {}
+        if melody_enabled():
+            options["vocal_consent"] = request.form.get("vocal_consent") == "yes"
+        if request.form.get("track_kind") == "sketch":
+            options["track_kind"] = "sketch"
+        data, problems = run(audio, code, **options)
         if problems:
             return problem(422, "The analysis finished, but its results failed the data check, so they aren't shown.",
                            "This is a problem with the analysis, not with your file. Note the details below.",
