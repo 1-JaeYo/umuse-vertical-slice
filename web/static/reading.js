@@ -1,9 +1,8 @@
 // Renders one analysis (DATA) into `page`. Shared by the static build (template.html,
 // inlined by scripts/build.py) and the local web app (web/static/index.html).
 // IDENTITY is {artist, title} or null.
-function renderReading(DATA, IDENTITY, page) {
-  // Every value below comes from DATA (or IDENTITY). Text marked "static" is fixed copy
-  // from COPY.md. Nothing here is interactive: no links, buttons, hover text or titles.
+function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
+  // Every musical value comes from DATA. The browser view adds controls for inspecting it.
   const ROW_SECONDS = 15;
   const SHORT_SECTION_SECONDS = 10;
   // Documented bands of Essentia's multi-feature beat tracker (Zapata et al. 2012), as in CLAUDE.md.
@@ -27,6 +26,35 @@ function renderReading(DATA, IDENTITY, page) {
   const fixed = (x, d) => Number(x).toFixed(d);
   const chordLabel = c => c.degree + (c.detail || "") + (c.bass_degree ? `/${c.bass_degree}` : "");
   const isMinor = d => /^[b#]?[iv]+$/.test(d);
+  const timeRange = (a, b) => `${clock(a)}–${clock(b)}`;
+  const control = (label, cls = "reading-button", attrs = {}) =>
+    el("button", { type: "button", class: cls, ...attrs }, label);
+  function disclosure(label, content, open = false) {
+    content.classList.add("disclosure-content");
+    return el("details", { class: "reading-details", ...(open ? { open: "" } : {}) },
+      el("summary", {}, label), content);
+  }
+  function appendSection(id, section) {
+    section.id = `track-${id}`;
+    if (interactive) {
+      section.setAttribute("role", "tabpanel");
+      section.setAttribute("aria-labelledby", `tab-${id}`);
+      section.tabIndex = 0;
+      section.hidden = id !== "chords";
+      panels.set(id, section);
+    }
+    page.append(section);
+  }
+  let showChordTime;
+  const panels = new Map();
+  const tabs = new Map();
+  let activeTab = "chords";
+  if (interactive) page.classList.add("interactive-reading");
+  function animateChange(node, keyframes, duration) {
+    if (!interactive || !node.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const animation of node.getAnimations?.() || []) animation.cancel();
+    node.animate(keyframes, { duration, easing: "cubic-bezier(.2,.8,.25,1)" });
+  }
 
   // ---- timeline layout ------------------------------------------------------------------
   // Runs after the timeline is in the page, and again when its width changes. Nothing here
@@ -79,16 +107,16 @@ function renderReading(DATA, IDENTITY, page) {
       spill.style.height = out.length ? `${8 + (Math.max(...lanes) + 1) * LANE}px` : "0px";
       // run markers: their own lanes above the blocks, flipped to the left near the right edge
       const mk = [...marks.querySelectorAll(".loop-mark")].map(m => {
-        const x = Number(m.dataset.at) * W, w = measure(m.textContent, m) + 10;
+        const x = Number(m.dataset.at) * W, w = m.getBoundingClientRect().width;
         const flip = x + w > W;
         m.classList.toggle("flip", flip);
-        return { m, x, flip, left: flip ? x - w : x, width: w };
-      });
+        return { m, left: flip ? Math.max(0, x - w) : x, width: w };
+      }).sort((a, b) => a.left - b.left);
       const mlanes = placeInLanes(mk, GAP);
       const mh = mk.length ? (Math.max(...mlanes) + 1) * 20 : 0;
       marks.style.height = `${Math.max(mh, 6) + 6}px`;
       mk.forEach((o, i) => Object.assign(o.m.style, {
-        left: `${o.flip ? o.x - o.width : o.x}px`, bottom: `${2 + mlanes[i] * 20}px` }));
+        left: `${o.left}px`, bottom: `${2 + mlanes[i] * 20}px` }));
     }
   }
 
@@ -97,16 +125,66 @@ function renderReading(DATA, IDENTITY, page) {
   }
 
   // ---- header -------------------------------------------------------------------------
-  const head = el("header", {},
+  const head = el("header", { class: "reading-header" },
     el("h1", {}, IDENTITY ? IDENTITY.title : `Track ${DATA.track.code}`),
     IDENTITY && IDENTITY.artist ? el("p", { class: "by" }, `by ${IDENTITY.artist}`) : null,
-    el("p", { class: "meta" }, `${clock(DATA.track.duration_seconds)} long · analysed ${DATA.track.analysed_on}`),
-    el("p", { class: "intro" }, "This is a reading of your song's chords and shape, made by software. Each finding " +
-      "says where in the song it happens. Where the software couldn't work something out, this page says so."));
+    el("p", { class: "meta" }, `${clock(DATA.track.duration_seconds)} long · analysed ${DATA.track.analysed_on}`));
   page.append(head);
+  if (interactive) {
+    const facts = el("dl", { class: "track-facts" });
+    if (harmony.available) facts.append(el("div", {}, el("dt", {}, harmony.key_reading.ambiguous ? "Estimated key · alternative in Chords" : "Estimated key"),
+      el("dd", {}, `${harmony.key} ${harmony.mode}`)));
+    if (groove.available) facts.append(el("div", {}, el("dt", {}, "Estimated tempo"),
+      el("dd", {}, `${Math.round(groove.bpm)} BPM`)));
+    if (facts.childElementCount) head.append(facts);
+  }
   if (DATA.track.kind === "sketch") head.append(el("p", { class: "hedge" },
     "This recording was marked as a short sketch or excerpt. The findings describe only the audio supplied. Reference-song matches were not run."));
   document.title = IDENTITY ? `${IDENTITY.title}: uMuse reading` : `Track ${DATA.track.code}: uMuse reading`;
+  if (interactive) {
+    const sections = [["chords", "Chords"], ["shape", "Structure"], ["tempo", "Tempo"],
+      ["melody", "Melody"], ["matches", "Comparisons"]];
+    const nav = el("div", { class: "reading-nav", role: "tablist", "aria-label": "Analysis sections" });
+    for (const [index, [id, label]] of sections.entries()) {
+      const tab = control(label, "reading-tab", { role: "tab", id: `tab-${id}`,
+        "aria-controls": `track-${id}`, "aria-selected": String(id === activeTab),
+        tabindex: id === activeTab ? "0" : "-1" });
+      tab.addEventListener("click", () => selectTab(id));
+      tab.addEventListener("keydown", event => {
+        let next;
+        if (event.key === "ArrowRight") next = (index + 1) % sections.length;
+        else if (event.key === "ArrowLeft") next = (index + sections.length - 1) % sections.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = sections.length - 1;
+        else return;
+        event.preventDefault();
+        selectTab(sections[next][0]);
+      });
+      tabs.set(id, tab);
+      nav.append(tab);
+    }
+    page.append(nav);
+  }
+
+  function selectTab(id) {
+    const next = panels.get(id);
+    if (id !== activeTab) {
+      // Return to the top of the workspace when leaving a scrolled panel.
+      const offset = head.getBoundingClientRect().bottom;
+      if (offset < 0) window.scrollBy({ top: offset, behavior: "instant" });
+      panels.get(activeTab).hidden = true;
+      tabs.get(activeTab).setAttribute("aria-selected", "false");
+      tabs.get(activeTab).tabIndex = -1;
+      activeTab = id;
+      next.hidden = false;
+      tabs.get(id).setAttribute("aria-selected", "true");
+      tabs.get(id).tabIndex = 0;
+      layouts.forEach(layout => layout());
+      animateChange(next, [{ opacity: .55, transform: "translateX(8px)" },
+        { opacity: 1, transform: "translateX(0)" }], 220);
+    }
+    tabs.get(id).focus({ preventScroll: true });
+  }
 
   // ---- harmony ----------------------------------------------------------------------------
   function harmonyBlock() {
@@ -116,20 +194,35 @@ function renderReading(DATA, IDENTITY, page) {
     const whole = from <= 0 && to >= DATA.track.duration_seconds - 1;
     const local = src.tool !== "Moises";  // Essentia or Chordino, run by uMuse
     const kr = harmony.key_reading, keyName = `${harmony.key} ${harmony.mode}`;
-    const b = el("section", { class: "block" }, el("h2", {}, harmony.loop ? "The chords that repeat" : "The chords"));
+    const b = el("section", { class: "block harmony-block" }, el("h2", {}, "The chords"));
 
     if (harmony.loop) {
       const starts = harmony.loop.occurs_at_seconds;
-      b.append(el("p", { class: "lead" }, "This run of chords repeats in your song: ",
-        el("span", { class: "degrees" }, harmony.loop.degrees.join(" → ")), "."));
+      b.append(el("div", { class: "chord-motif" }, el("span", { class: "motif-label" }, "Repeating chord run"),
+        el("div", { class: "motif-run", role: "img", "aria-label": harmony.loop.degrees.join(" then ") },
+          harmony.loop.degrees.map(degree => el("span", { class: "motif-chord", "aria-hidden": "true" }, degree)))));
       const shown = starts.length > 8 ? [...starts.slice(0, 8).map(around), `${starts.length - 8} more times after that`]
                                       : starts.map(around);
-      b.append(el("p", {}, (whole ? "Across the song" : `In the stretch we could read (${clock(from)}–${clock(to)})`) +
-        `, this run appears ${starts.length} times: ${list(shown)}.`));
+      if (interactive) {
+        const stamps = el("div", { class: "time-buttons" });
+        for (const t of starts) {
+          const button = control(clock(t), "reading-button time-button", { "aria-label": `Show chord run ${around(t)}` });
+          button.addEventListener("click", () => {
+            showChordTime(t);
+            b.querySelector(".chord-browser-heading").focus({ preventScroll: true });
+            b.querySelector(".chord-browser-heading").scrollIntoView({ block: "nearest" });
+          });
+          stamps.append(button);
+        }
+        b.append(disclosure(`Where it repeats · ${starts.length} appearances`, stamps));
+      } else {
+        b.append(el("p", {}, (whole ? "Across the song" : `In the stretch we could read (${clock(from)}–${clock(to)})`) +
+          `, this run appears ${starts.length} times: ${list(shown)}.`));
+      }
     }
 
-    b.append(el("h3", {}, `Key: ${keyName}`));
-    b.append(el("p", {}, `The chord numbers count from ${harmony.key}: I is the chord built on ${harmony.key}, ` +
+    const keyInfo = el("div", { class: "key-info" });
+    keyInfo.append(el("p", {}, `The chord numbers count from ${harmony.key}: I is the chord built on ${harmony.key}, ` +
       "IV the one built four notes up, and so on. Capitals are major chords, small letters minor."));
     // what points to a reading, in plain words, from key_reading (supported_by, most_heard, section_endings)
     const reasons = r => {
@@ -152,7 +245,7 @@ function renderReading(DATA, IDENTITY, page) {
     if (kr.ambiguous) {
       const primary = kr.readings.find(r => r.relation === "primary");
       for (const r of kr.readings.filter(x => x.relation !== "primary")) {
-        b.append(el("p", {}, r.relation === "relative"
+        keyInfo.append(el("p", {}, r.relation === "relative"
           ? `This reads as ${keyName}: ${reasons(primary)}. But ${r.key} ${r.mode} uses the same notes, and ` +
             `${reasons(r)}. The analysis can't separate the two.`
           : `This reads as ${keyName} (${reasons(primary)}), but part of the analysis points to ${r.key} ${r.mode} ` +
@@ -162,22 +255,27 @@ function renderReading(DATA, IDENTITY, page) {
       const by = kr.readings[0].supported_by;
       const tests = by.filter(s => s.endsWith("key profile")).length;
       const moises = by.includes("key shown by Moises");
-      b.append(el("p", {}, `${tests === 3 ? "Three" : tests} separate key tests` +
+      keyInfo.append(el("p", {}, `${tests === 3 ? "Three" : tests} separate key tests` +
         (moises ? " and the key Moises shows all" : " all") + ` read ${keyName}.`));
     }
     if (harmony.key_confidence < KEY_FIT_CAUTION)
-      b.append(el("p", {}, "The notes point to this key only loosely, so treat it with caution."));
+      keyInfo.append(el("p", {}, "The notes point to this key only loosely, so treat it with caution."));
     if (kr.most_heard) {
-      b.append(el("p", {}, `The chord heard longest ${whole ? "in the song" : `in the first ${to >= 60 && to < 61 ? "minute" : clock(to)}`} is `,
+      keyInfo.append(el("p", {}, `The chord heard longest ${whole ? "in the song" : `in the covered stretch (${timeRange(from, to)})`} is `,
         el("span", { class: "degrees" }, kr.most_heard.degree),
         `, about ${Math.round(kr.most_heard.seconds)} seconds in all.`));
     }
 
     // timeline: blocks are placed exactly by time; labels too long for their block are laid out after render
-    b.append(el("h3", {}, `Every chord change, ${clock(from)}–${clock(to)}`));
-    b.append(el("p", { class: "note" }, "Each block is one chord, as long as it lasts. Solid blocks are major chords " +
-      "and dashed blocks minor, as the numerals say: capitals major, small letters minor. A label too long for its " +
-      "block sits just below it, joined by a short line. Marks above a row show where the repeating run appears."));
+    const heading = el("h3", { class: "chord-browser-heading", ...(interactive ? { tabindex: "-1" } : {}) },
+      interactive ? "Chord timeline" : `Every chord change, ${timeRange(from, to)}`);
+    b.append(heading);
+    b.append(el("div", { class: "chord-legend" },
+      el("span", { class: "legend-major" }, "Major"), el("span", { class: "legend-minor" }, "Minor"),
+      harmony.chord_changes.some(c => c.degree === "N") ? el("span", { class: "legend-none" }, "No clear chord") : null));
+    const selection = el("p", { class: "chord-selection", role: "status", hidden: "" });
+    const cue = el("span", { class: "chord-cue", "aria-hidden": "true" });
+    const timeRows = [];
     const changes = harmony.chord_changes, rows = el("div", { class: "chord-rows" });
     for (let r0 = from; r0 < to; r0 += ROW_SECONDS) {
       const r1 = Math.min(r0 + ROW_SECONDS, to);
@@ -198,9 +296,91 @@ function renderReading(DATA, IDENTITY, page) {
           `run appears around ${clock(t)}`));
       rows.append(el("div", { class: "chord-row" }, el("div", { class: "row-label" }, `${clock(r0)}–${clock(r1)}`),
         el("div", { class: "row-track" }, marks, blocks, spill)));
+      timeRows.push({ start: r0, end: r1, blocks });
     }
-    b.append(rows);
     layouts.push(() => layoutTimeline(rows));
+    const timelineRows = Array.from(rows.children || []);
+    const rowsPerPage = 2;
+    if (interactive) {
+      const length = to - from;
+      const pageCount = Math.ceil(timelineRows.length / rowsPerPage);
+      const scrubber = el("input", { type: "range", min: String(from), max: String(to), step: "any", value: String(from),
+        "aria-label": "Jump to a chord timestamp", "aria-valuetext": clock(from) });
+      const scrubTime = el("span", { class: "scrub-time", "aria-hidden": "true" }, clock(from));
+      const overview = el("div", { class: "scrub-overview", "aria-hidden": "true" });
+      const windowBox = el("span", { class: "scrub-window" });
+      changes.forEach((chord, i) => {
+        const start = Math.max(from, chord.at_seconds);
+        const end = Math.min(to, changes[i + 1]?.at_seconds ?? to);
+        if (end <= start) return;
+        const kind = chord.degree === "N" ? " gap" : isMinor(chord.degree) ? " minor" : " major";
+        overview.append(el("span", { class: "scrub-segment" + kind, style: {
+          left: `${(start - from) / length * 100}%`, width: `${(end - start) / length * 100}%` } }));
+      });
+      overview.append(windowBox);
+      b.append(el("div", { class: "timeline-scrubber" },
+        el("div", { class: "scrub-label" }, el("span", {}, "Jump to a chord"), scrubTime),
+        el("div", { class: "scrub-track" }, overview, scrubber),
+        el("div", { class: "scrub-label scrub-endpoints", "aria-hidden": "true" },
+          el("span", {}, clock(from)), el("span", {}, clock(to)))));
+      const jump = el("select", { "aria-label": "Chord timeline time range" });
+      const status = el("span", { class: "visually-hidden", role: "status" });
+      const prev = control("Previous"), next = control("Next");
+      let current = -1;
+      for (let i = 0; i < pageCount; i++) {
+        const start = from + i * rowsPerPage * ROW_SECONDS;
+        jump.append(el("option", { value: String(i) }, timeRange(start, Math.min(to, start + rowsPerPage * ROW_SECONDS))));
+      }
+      function selectWindow(index, focusFallback) {
+        const previous = current;
+        current = Math.max(0, Math.min(index, pageCount - 1));
+        if (previous === current) return;
+        jump.value = String(current);
+        prev.disabled = current === 0;
+        next.disabled = current === pageCount - 1;
+        if (focusFallback?.disabled) jump.focus();
+        timelineRows.forEach((row, i) => { row.hidden = Math.floor(i / rowsPerPage) !== current; });
+        const windowStart = from + current * rowsPerPage * ROW_SECONDS;
+        Object.assign(windowBox.style, { left: `${(windowStart - from) / length * 100}%`,
+          width: `${Math.min(to - windowStart, rowsPerPage * ROW_SECONDS) / length * 100}%` });
+        status.textContent = `Showing chords from ${jump.options[current].text}`;
+        layoutTimeline(rows);
+        if (previous >= 0) animateChange(rows, [
+          { opacity: .62, transform: `translateX(${current > previous ? 14 : -14}px)` },
+          { opacity: 1, transform: "translateX(0)" }], 270);
+      }
+      function jumpToWindow(index, focusFallback) {
+        selectWindow(index, focusFallback);
+        showChordTime(from + current * rowsPerPage * ROW_SECONDS);
+      }
+      prev.addEventListener("click", () => jumpToWindow(current - 1, prev));
+      next.addEventListener("click", () => jumpToWindow(current + 1, next));
+      jump.addEventListener("change", () => jumpToWindow(Number(jump.value)));
+      showChordTime = (time, announce = true) => {
+        const t = Math.max(from, Math.min(to, time));
+        selectWindow(Math.floor((t - from) / (rowsPerPage * ROW_SECONDS)));
+        scrubber.value = String(t);
+        scrubber.setAttribute("aria-valuetext", `Around ${clock(t)}`);
+        scrubTime.textContent = clock(t);
+        highlightTime(t, announce);
+      };
+      scrubber.addEventListener("input", () => showChordTime(Number(scrubber.value), false));
+      if (pageCount > 1) b.append(el("div", { class: "chord-window" }, prev, jump, next));
+      b.append(status);
+      selectWindow(0);
+    }
+    function highlightTime(t, announce) {
+      const row = timeRows.find(r => t >= r.start && (t < r.end || (t === to && r.end === to)));
+      if (!row) return;
+      selection.hidden = !announce;
+      if (announce) selection.textContent = `Looking around ${clock(t)}`;
+      cue.style.left = `${(t - row.start) / ROW_SECONDS * 100}%`;
+      if (cue.parentNode !== row.blocks) row.blocks.append(cue);
+      if (announce) animateChange(cue, [{ opacity: .25, transform: "scaleY(.65)" },
+        { opacity: 1, transform: "scaleY(1)" }], 320);
+    }
+    if (interactive) b.append(selection);
+    b.append(rows);
     const kinds = [];
     const bass = changes.find(c => c.bass_degree);
     if (bass) kinds.push(`${bass.degree}/${bass.bass_degree} means the ${bass.degree} chord with ` +
@@ -214,7 +394,10 @@ function renderReading(DATA, IDENTITY, page) {
       if (c) kinds.push(`${c.degree}${detail} is the ${c.degree} chord with ${words}.`);
     }
     if (changes.some(c => c.degree === "N")) kinds.push("N marks a stretch where the software heard no clear chord.");
-    if (kinds.length) b.append(el("p", { class: "note" }, kinds.join(" ")));
+    keyInfo.append(el("p", { class: "note" }, "Block widths show how long the chords last. Parentheses mark a chord carried over from the previous row. Labels linked by a line belong to the block above."));
+    if (kinds.length) keyInfo.append(el("p", { class: "note" }, kinds.join(" ")));
+    if (interactive) b.append(disclosure(`Key and chord notation · ${keyName}`, keyInfo, kr.ambiguous || harmony.key_confidence < KEY_FIT_CAUTION));
+    else b.append(el("h3", {}, `Key: ${keyName}`), keyInfo);
     if (src.beyond_coverage) b.append(el("p", {}, src.beyond_coverage));
     b.append(el("p", { class: "hedge" }, local
       ? `Chord estimates made by ${src.tool === "Chordino" ? "Chordino" : "the uMuse analysis"}; ` +
@@ -222,7 +405,7 @@ function renderReading(DATA, IDENTITY, page) {
       : `Chord estimates from ${src.tool}; not independently verified. Times are approximate.`));
     return b;
   }
-  page.append(harmonyBlock());
+  appendSection("chords", harmonyBlock());
   layouts.forEach(f => f());
   if (page._umuseResize) page._umuseResize.disconnect();   // a new reading replaces the last one's watcher
   if (window.ResizeObserver) {
@@ -247,42 +430,81 @@ function renderReading(DATA, IDENTITY, page) {
         " by listening for where the sound repeats and where it changes. It doesn't name them."));
     }
 
-    const map = el("div", { class: "map" });
-    secs.forEach((s, i) => map.append(el("div", { class: "part" + (i === secs.length - 1 ? " last" : ""),
-      style: { left: `${s.start_seconds / dur * 100}%`, width: `${(s.end_seconds - s.start_seconds) / dur * 100}%` } },
-      String(i + 1))));
+    const map = el("div", { class: "map", "aria-hidden": "true" });
+    const spanStyle = (a, b) => ({ left: `${a / dur * 100}%`, width: `${(b - a) / dur * 100}%` });
+    const bars = secs.map((s, i) => el("div", { class: "part" + (i === secs.length - 1 ? " last" : ""),
+      style: spanStyle(s.start_seconds, s.end_seconds) },
+      (s.end_seconds - s.start_seconds) / dur >= .05 ? String(i + 1) : ""));
+    map.append(...bars);
     if (harmony.available) {
       const [f, t] = harmony.chord_source.covers_seconds;
       map.append(el("div", { class: "read", style: { left: `${f / dur * 100}%`, width: `${(t - f) / dur * 100}%` } },
         "chords read"));
     }
-    for (const s of secs) for (const t of s.repeats)
-      map.append(el("div", { class: "return", style: { left: `${t / dur * 100}%` } }));
-    b.append(map);
-    b.append(el("ul", { class: "parts" }, secs.map((s, i) =>
-      el("li", {}, el("b", {}, String(i + 1)), ` ${clock(s.start_seconds)}–${clock(s.end_seconds)}`))));
-    b.append(el("p", { class: "note" }, "Numbered blocks are the sections in order, with their times listed above. " +
-      "Dashed marks with a diamond, under the map, show where the opening of an earlier section is heard again. The line above the map marks the stretch whose chords were read."));
-
-    const returns = secs.filter(s => s.repeats.length);
-    if (secs.length === 1) {
-      b.append(el("p", {}, "The software had no later section in which to look for this opening."));
-    } else if (returns.length) {
-      b.append(el("ul", { class: "plain" }, returns.map(s => el("li", {},
-        `The opening of the section starting ${around(s.start_seconds)} is heard again ${list(s.repeats.map(around))}.`))));
+    const marks = el("div", { class: "return-marks" });
+    map.append(marks);
+    const marker = t => el("div", { class: "return", style: { left: `${t / dur * 100}%` } });
+    b.append(map, el("div", { class: "map-endpoints", "aria-hidden": "true" }, el("span", {}, "0:00"), el("span", {}, clock(dur))));
+    const describeSection = (s, i, withAction = false) => {
+      const info = el("div", { class: "section-info" },
+        el("h3", {}, `Section ${i + 1} · ${timeRange(s.start_seconds, s.end_seconds)}`));
+      if (s.repeats.length && withAction) info.append(el("p", {}, "A similar opening appears again around"),
+        el("ul", { class: "return-times", "aria-label": "Approximate return times" },
+          s.repeats.map(t => el("li", {}, clock(t)))));
+      else if (s.repeats.length) info.append(el("p", {}, `A similar opening appears again ${list(s.repeats.map(around))}.`));
+      else if (secs.length === 1) info.append(el("p", {}, "The software had no later section in which to look for this opening."));
+      else info.append(el("p", {}, "The software found no clear return of this opening in a later section."));
+      if (s.chord_changes_per_beat) info.append(el("p", {}, `The chords change about once every ${fixed(1 / s.chord_changes_per_beat, 1)} beats in the covered audio.`));
+      if (withAction && harmony.available) {
+        const [start, end] = harmony.chord_source.covers_seconds;
+        if (Math.max(start, s.start_seconds) < Math.min(end, s.end_seconds)) {
+          const button = control("View chords here");
+          button.addEventListener("click", () => {
+            selectTab("chords");
+            showChordTime(Math.max(start, s.start_seconds));
+          });
+          info.append(button);
+        }
+      }
+      return info;
+    };
+    if (interactive && secs.length > 1) {
+      const activeBand = el("div", { class: "section-active-band" });
+      map.prepend(activeBand);
+      const panel = el("div", { id: "section-inspector", class: "section-inspector", "aria-live": "polite" });
+      const options = el("div", { class: "section-picker", role: "group", "aria-label": "Choose a detected section" });
+      const buttons = secs.map((s, i) => {
+        const button = control(String(i + 1), "reading-button", { "aria-label": `Section ${i + 1}, ${timeRange(s.start_seconds, s.end_seconds)}`,
+          "aria-controls": "section-inspector" });
+        button.addEventListener("click", () => selectSection(i));
+        options.append(button);
+        return button;
+      });
+      let activeSection = -1;
+      function selectSection(index) {
+        if (index === activeSection) return;
+        activeSection = index;
+        buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+        bars.forEach((bar, i) => bar.classList.toggle("selected", i === index));
+        const s = secs[index];
+        Object.assign(activeBand.style, spanStyle(s.start_seconds, s.end_seconds));
+        marks.replaceChildren(...s.repeats.map((time, i) => {
+          const dot = marker(time);
+          dot.style.setProperty("--reveal-delay", `${Math.min(i, 10) * 24}ms`);
+          return dot;
+        }));
+        panel.replaceChildren(describeSection(s, index, true));
+        animateChange(panel.firstElementChild, [{ opacity: .48, transform: "translateY(7px)" },
+          { opacity: 1, transform: "translateY(0)" }], 260);
+      }
+      b.append(el("p", { class: "note" }, "Choose a section to see its timing. Diamonds mark later appearances of its opening."),
+        options, panel);
+      selectSection(0);
     } else {
-      b.append(el("p", {}, "The software found no opening that stood out as being heard again later." +
-        (harmony.available && harmony.loop ? " The run of chords shown above can still repeat inside a section." : "")));
+      marks.append(...secs.flatMap(s => s.repeats.map(marker)));
+      for (const [i, s] of secs.entries()) b.append(describeSection(s, i));
     }
-
-    const paced = secs.filter(s => s.chord_changes_per_beat);
-    if (paced.length) {
-      const pace = s => `once every ${fixed(1 / s.chord_changes_per_beat, 1)} beats in the section from ` +
-        `${clock(s.start_seconds)} to ${clock(s.end_seconds)}`;
-      const lead = paced.length === secs.length ? "How often the chords change" : "In the stretch with chords, how often the chords change";
-      if (paced.length <= 2) b.append(el("p", {}, `${lead}: about ${list(paced.map(pace))}.`));
-      else b.append(el("p", {}, `${lead}:`), el("ul", { class: "plain" }, paced.map(s => el("li", {}, `about ${pace(s)}`))));
-    }
+    if (harmony.available && harmony.loop) b.append(el("p", { class: "note" }, "The chord run can also repeat within a section."));
     const short = secs.filter(s => s.end_seconds - s.start_seconds < SHORT_SECTION_SECONDS).length;
     if (secs.length > 1) {
       b.append(el("p", { class: "hedge" }, "Where one section ends and the next begins is the software's estimate." +
@@ -292,19 +514,19 @@ function renderReading(DATA, IDENTITY, page) {
     }
     return b;
   }
-  page.append(structureBlock());
+  appendSection("shape", structureBlock());
 
   // ---- tempo ------------------------------------------------------------------------------
   function tempoBlock() {
     if (!groove.available) return unavailableBlock("Tempo", groove.reason_if_unavailable);
     const bc = groove.beat_confidence, band = BEAT_BANDS.find(([edge]) => bc.value < edge)[1];
-    return el("section", { class: "block" }, el("h2", {}, "Tempo"),
-      el("p", { class: "lead" }, el("span", { class: "figure" }, `About ${Math.round(groove.bpm)} beats per minute.`)),
-      el("p", {}, `How easy the beat was for the software to follow: ${fixed(bc.value, 1)} on its ` +
+    return el("section", { class: "block tempo-block" }, el("h2", {}, "Tempo"),
+      el("p", { class: "tempo-figure" }, el("strong", {}, String(Math.round(groove.bpm))), " estimated beats per minute"),
+      el("p", { class: "note" }, `The software rated how clearly it could follow the beat at ${fixed(bc.value, 1)} on its ` +
         `0–${fixed(bc.scale_max, 1)} scale. That is in the "${band}" band; ` +
         "above 3.5 counts as excellent, below 1 as very low."));
   }
-  page.append(tempoBlock());
+  appendSection("tempo", tempoBlock());
 
   // ---- melody -----------------------------------------------------------------------------
   function melodyBlock() {
@@ -315,10 +537,16 @@ function renderReading(DATA, IDENTITY, page) {
         "They have not been checked by a musician. Breaths, backing vocals and instruments left in the recording can affect them."));
     const phraseClock = s => { const ticks = Math.round(s * 10);
       return `${Math.floor(ticks / 600)}:${fixed((ticks % 600) / 10, 1).padStart(4, "0")}`; };
-    for (const p of melody.phrases) {
+    const trackLength = DATA.track.duration_seconds;
+    const ribbon = el("div", { class: "phrase-ribbon", "aria-hidden": "true" });
+    const phraseBars = melody.phrases.map(p => el("span", { style: {
+      left: `${p.start_seconds / trackLength * 100}%`, width: `${(p.end_seconds - p.start_seconds) / trackLength * 100}%` } }));
+    ribbon.append(...phraseBars);
+    b.append(ribbon, el("div", { class: "map-endpoints", "aria-hidden": "true" },
+      el("span", {}, "0:00"), el("span", {}, clock(trackLength))));
+    for (const [index, p] of melody.phrases.entries()) {
       const seconds = p.end_seconds - p.start_seconds;
-      const section = el("div", { class: "melody-phrase" },
-        el("h3", {}, `Estimated phrase around ${phraseClock(p.start_seconds)}–${phraseClock(p.end_seconds)}`));
+      const stamp = `Around ${phraseClock(p.start_seconds)}–${phraseClock(p.end_seconds)}`;
       const lines = el("ul", { class: "plain" });
       const feature = (name, value, words) => lines.append(el("li", {}, value.available
         ? words() : `${name}: not available. ${value.reason_if_unavailable}`));
@@ -326,29 +554,59 @@ function renderReading(DATA, IDENTITY, page) {
       feature("Note density", p.density, () => `Note density: ${p.density.note_count} estimated sustained notes over ${fixed(seconds, 1)} seconds, about ${fixed(p.density.note_count / seconds, 1)} notes per second. The time includes gaps inside this phrase.`);
       feature("Phrase length", p.length, () => `Phrase length: about ${fixed(seconds, 1)} seconds.`);
       const directions = { rising: "mostly rises", falling: "mostly falls", level: "stays near one pitch", mixed: "rises and falls" };
+      const directionSymbols = { rising: "↗", falling: "↘", level: "→", mixed: "↗↘" };
       feature("Pitch movement", p.contour, () => `Pitch movement: ${directions[p.contour.direction]}.`);
-      section.append(lines); b.append(section);
+      if (interactive) {
+        const metric = (label, feature, value, unit) => el("div", {}, el("dt", {}, label),
+          feature.available
+            ? el("dd", {}, el("strong", {}, value), el("span", {}, unit))
+            : el("dd", { class: "metric-unavailable" }, feature.reason_if_unavailable));
+        const metrics = el("dl", { class: "phrase-metrics" },
+          metric("Pitch span", p.range, p.range.available ? fixed(p.range.span_semitones, 1) : "", "semitones"),
+          metric("Note density", p.density, p.density.available ? fixed(p.density.note_count / seconds, 1) : "", "notes per second"),
+          metric("Phrase length", p.length, fixed(seconds, 1), "seconds"));
+        const detail = el("div", { class: "phrase-detail" }, metrics,
+          p.density.available ? el("p", { class: "note" },
+            `${p.density.note_count} estimated sustained notes. The time includes gaps inside this phrase.`) : null,
+          p.contour.available ? null : el("p", { class: "note" }, `Pitch movement · ${p.contour.reason_if_unavailable}`));
+        const details = disclosure(el("span", { class: "phrase-summary" },
+          p.contour.available ? el("span", { class: "phrase-direction", "aria-hidden": "true" }, directionSymbols[p.contour.direction]) : null,
+          el("span", {}, stamp), p.contour.available ? el("span", { class: "phrase-caption" }, directions[p.contour.direction]) : null),
+          detail, index === 0);
+        phraseBars[index].classList.toggle("is-open", details.open);
+        details.addEventListener("toggle", () => phraseBars[index].classList.toggle("is-open", details.open));
+        b.append(details);
+      } else b.append(el("div", { class: "melody-phrase" }, el("h3", {}, stamp), lines));
     }
     return b;
   }
-  page.append(melodyBlock());
+  appendSection("melody", melodyBlock());
 
   // ---- comparisons ------------------------------------------------------------------------
   function dimensionLine(name, d) {
-    return d.available
-      ? el("p", { class: "dim" }, el("span", { class: "label" }, `${name} ${fixed(d.score, 2)}: `), d.evidence)
-      : el("p", { class: "dim off" }, el("span", { class: "label" }, `${name}: not available. `), d.reason_if_unavailable);
+    const panel = el("div", { class: "dimension" },
+      el("p", { class: d.available ? "dim" : "dim off" }, el("strong", { class: "label" }, name),
+        d.available ? ` ${fixed(d.score, 2)} · ${d.evidence}` : ` · ${d.reason_if_unavailable}`));
+    if (d.available && interactive) {
+      const intervals = [["Your track", d.this_track_seconds], ["Reference song", d.reference_seconds]];
+      const longest = Math.max(...intervals.map(([, [a, b]]) => b - a));
+      if (longest > 0) panel.append(el("div", { class: "match-excerpts" }, intervals.map(([label, [a, b]]) =>
+        el("div", { class: "match-excerpt" }, el("span", {}, label),
+          el("span", { class: "excerpt-track", "aria-hidden": "true" },
+            el("span", { style: { width: `${(b - a) / longest * 100}%` } })),
+          el("time", {}, `Around ${timeRange(a, b)}`)))));
+    }
+    return panel;
   }
 
   function comparisonsBlock() {
     const comp = DATA.comparisons, pc = DATA.population_context;
-    const b = el("section", { class: "block" }, el("h2", {}, "Matches in chord movement and section length"),
-      el("p", {}, "Chords compares the distances between successive chord roots. Shape compares the lengths of sections in order. " +
-        "Each match below is limited to those patterns; its evidence shows where they line up."));
+    const b = el("section", { class: "block comparison-block" }, el("h2", {}, "Matches in chord movement and section length"));
     if (!comp.available) b.append(el("p", { class: "unavailable" }, comp.reason_if_unavailable));
     if (comp.available) {
-      b.append(el("p", {}, "The chord comparison follows how far each chord moves to the next, so it holds " +
-        "whichever key your song is heard in."));
+      b.append(el("p", {}, "Chords compares how far each chord root moves to the next, so the result holds in either key reading. " +
+        "Shape compares the lengths of sections in order. Scores run from 0 to 1." +
+        (interactive ? " Open a match to see where the patterns line up." : "")));
     }
 
     const groups = [
@@ -365,19 +623,28 @@ function renderReading(DATA, IDENTITY, page) {
       if (stmts.length) box.append(el("p", { class: "note" }, stmts[0].basis));
       for (const s of stmts) box.append(el("p", {}, s.statement));
       for (const m of matches) {
-        const card = el("div", { class: "match" }, el("h4", {}, m.title),
-          el("p", { class: "who" }, m.artist + (m.year ? `, charted ${m.year}` : "")));
+        const artist = m.artist + (m.year ? `, charted ${m.year}` : "");
+        const evidence = el("div", { class: "match-evidence" });
         if (m.overall_similarity !== undefined)
-          card.append(el("p", {}, el("span", { class: "figure" }, `Overall ${fixed(m.overall_similarity, 2)}`),
+          evidence.append(el("p", {}, el("span", { class: "figure" }, `Overall ${fixed(m.overall_similarity, 2)}`),
             " on a 0–1 scale: the average of chords and shape."));
-        card.append(dimensionLine("Chords", m.dimensions.harmony), dimensionLine("Shape", m.dimensions.structure));
-        box.append(card);
+        evidence.append(dimensionLine("Chords", m.dimensions.harmony), dimensionLine("Shape", m.dimensions.structure));
+        if (interactive) {
+          const scores = [["Chords", m.dimensions.harmony], ["Shape", m.dimensions.structure]]
+            .filter(([, dim]) => dim.available);
+          box.append(disclosure(el("span", { class: "match-summary" },
+            el("span", {}, el("strong", {}, m.title), el("span", { class: "who" }, artist)),
+            el("span", { class: "match-scores" }, scores.map(([name, dim]) =>
+              el("span", {}, `${name} ${fixed(dim.score, 2)}`)))), evidence));
+        } else {
+          box.append(el("div", { class: "match" }, el("h4", {}, m.title), el("p", { class: "who" }, artist), evidence));
+        }
       }
       b.append(box);
     }
     return b;
   }
-  page.append(comparisonsBlock());
+  appendSection("matches", comparisonsBlock());
 
   // ---- footer -----------------------------------------------------------------------------
   const src = harmony.available ? harmony.chord_source : null;

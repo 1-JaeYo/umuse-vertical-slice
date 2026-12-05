@@ -9,11 +9,26 @@
   const fileInput = document.getElementById("audio");
   const fileError = document.getElementById("audio-error");
   const chosen = document.getElementById("audio-chosen");
-  const titleInput = document.getElementById("title");
   const status = document.getElementById("status");
   const errorBox = document.getElementById("error");
   const notice = document.getElementById("notice");
   const page = document.getElementById("page");
+  const upload = document.querySelector(".upload-layout");
+  const newAnalysis = document.getElementById("new-analysis");
+  const art = document.querySelector(".record-art");
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  art.addEventListener("pointermove", event => {
+    if (motion.matches || event.pointerType === "touch") return;
+    const rect = art.getBoundingClientRect();
+    art.style.setProperty("--tilt-x", `${(0.5 - (event.clientY - rect.top) / rect.height) * 18}deg`);
+    art.style.setProperty("--tilt-y", `${((event.clientX - rect.left) / rect.width - 0.5) * 24}deg`);
+  }, { passive: true });
+  art.addEventListener("pointerleave", () => {
+    art.style.removeProperty("--tilt-x");
+    art.style.removeProperty("--tilt-y");
+  });
+  let droppedFile;
+  const selectedFile = () => droppedFile || fileInput.files[0];
 
   function setFieldError(message) {
     fileError.textContent = message || "";
@@ -23,7 +38,7 @@
   }
 
   function checkFile() {
-    const f = fileInput.files[0];
+    const f = selectedFile();
     if (!f) return "Choose an audio file first.";
     const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
     if (!ALLOWED.includes(ext)) return `“${f.name}” isn't a file type the analysis can read. Choose an MP3, WAV, AIFF, FLAC or M4A file.`;
@@ -55,20 +70,55 @@
   }
 
   function showChosen() {
-    const f = fileInput.files[0];
+    const f = selectedFile();
+    well.classList.toggle("has-file", !!f);
     chosen.hidden = !f;
     chosen.textContent = f ? `Selected: ${f.name} (${(f.size / 1048576).toFixed(1)} MB)` : "";
   }
 
+  function showReadingView() {
+    document.body.classList.add("session");
+    upload.hidden = true;
+    newAnalysis.hidden = false;
+  }
+
   // hovering the file input highlights the drawn Choose File outline (CSS can't reach it from the pseudo-button)
   const well = fileInput.closest(".file-well");
+  const dropHint = well.querySelector(".drop-hint");
   fileInput.addEventListener("mouseenter", () => well.classList.add("choose-hover"));
   fileInput.addEventListener("mouseleave", () => well.classList.remove("choose-hover"));
 
   fileInput.addEventListener("change", () => {
+    droppedFile = undefined;
     showChosen();
-    setFieldError(fileInput.files[0] ? checkFile() : null);
+    setFieldError(selectedFile() ? checkFile() : null);
   });
+  if ("DataTransfer" in window) {
+    dropHint.hidden = false;
+    well.addEventListener("dragover", event => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = fields.disabled ? "none" : "copy";
+      well.classList.toggle("dragging", !fields.disabled);
+    });
+    well.addEventListener("dragleave", event => {
+      if (!well.contains(event.relatedTarget)) well.classList.remove("dragging");
+    });
+    well.addEventListener("drop", event => {
+      event.preventDefault();
+      well.classList.remove("dragging");
+      if (fields.disabled) return;
+      const files = event.dataTransfer.files;
+      if (files.length !== 1) {
+        setFieldError("Drop one audio file at a time.");
+        return;
+      }
+      fileInput.value = "";
+      droppedFile = files[0];
+      showChosen();
+      setFieldError(checkFile());
+    });
+  }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -79,6 +129,7 @@
     if (invalid) { fileInput.focus(); return; }
 
     const body = new FormData(form);  // read before disabling: disabled fields aren't submitted
+    if (droppedFile) body.set("audio", droppedFile);
     setBusy(true);
     notice.hidden = true;
     page.replaceChildren();
@@ -97,8 +148,17 @@
           "under that code. Its stored title and artist were kept.";
         notice.hidden = false;
       }
-      renderReading(payload.data, payload.identity, page);
-      page.scrollIntoView({ behavior: "smooth", block: "start" });
+      // The server already saved the result. Make its URL reloadable without resubmitting audio.
+      history.replaceState(null, "", `/reading/${payload.code}`);
+      showReadingView();
+      form.reset();
+      droppedFile = undefined;
+      showChosen();
+      renderReading(payload.data, payload.identity, page, { interactive: true });
+      const title = page.querySelector("h1");
+      title?.setAttribute("tabindex", "-1");
+      title?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     } catch (_) {
       showError({ message: "The app didn't respond.",
                   action: "Check your connection and try again. If it keeps happening, contact the researcher." });
@@ -107,16 +167,15 @@
     }
   });
 
-  // Session page (/reading/<code>): the track was analysed beforehand, so the reading is shown at
-  // once and the upload moves after it. The artist reads the content first; the interface, if it is
-  // tested at all, comes last, and nothing has to run live before they see their song.
-  const session = location.pathname.match(/^\/reading\/(p\d{2,})\/?$/);
-  if (session) {
-    const head = document.querySelector(".app-head");
-    const wordmark = head.querySelector(".wordmark");
-    document.body.classList.add("session");
-    head.before(wordmark, page);   // wordmark, then the reading, then the upload view as before
-    fetch(`/results/${session[1]}`)
+  // Opening a saved reading or reloading the current result uses the validated GET endpoint.
+  const savedReading = location.pathname.match(/^\/reading\/(p\d{2,})\/?$/);
+  if (savedReading) {
+    showReadingView();
+    const loading = document.createElement("p");
+    loading.setAttribute("role", "status");
+    loading.textContent = "Loading saved analysis…";
+    page.append(loading);
+    fetch(`/results/${savedReading[1]}`)
       .then(r => r.json().catch(() => null).then(payload => ({ ok: r.ok, status: r.status, payload })))
       .then(({ ok, status, payload }) => {
         if (!ok || !payload || payload.error) {
@@ -134,7 +193,8 @@
           for (const d of err.details || []) { const p = document.createElement("p"); p.textContent = d; box.append(p); }
           return;
         }
-        renderReading(payload.data, payload.identity, page);
+        loading.remove();
+        renderReading(payload.data, payload.identity, page, { interactive: true });
       })
       .catch(() => {
         page.textContent = "The app didn't respond. Check your connection and reload. If it keeps happening, contact the researcher.";

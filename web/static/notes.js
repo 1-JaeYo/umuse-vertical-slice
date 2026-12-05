@@ -57,8 +57,8 @@
 
   function draw() {
     const w = window.innerWidth, h = window.innerHeight;
-    // the column is the form, widened to the results once a reading is on the page
-    const parts = [document.getElementById("upload"), document.getElementById("page")]
+    // Keep decoration outside the entire upload layout, including the headline.
+    const parts = [document.querySelector(".upload-layout"), document.getElementById("page")]
       .filter(el => el && el.childElementCount !== 0 && el.offsetWidth);
     const boxes = parts.length ? parts.map(el => el.getBoundingClientRect()) : [document.querySelector("main").getBoundingClientRect()];
     const box = { left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)) };

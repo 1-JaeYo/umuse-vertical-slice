@@ -2,7 +2,7 @@
    Only real controls get hover and transition; result panels never do. */
 .app-head { max-width: 760px; margin: 0 auto var(--space-4); }   /* centred in the main column, like the form */
 /* Ralmone (Natha Type), bundled locally, personal-use licence: see fonts/RALMONE-LICENSE.txt.
-   Used for the wordmark and the upload headline only. It is an uppercase-only face. */
+   Used for the wordmark, upload headline and decorative vinyl monogram. */
 @font-face {
   font-family: "Ralmone";
   src: url("/static/fonts/Ralmone-Regular.otf") format("opentype");
@@ -37,7 +37,6 @@ form.block::before {
   content: ""; position: absolute; left: 36px; right: 36px; top: 0; height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent-line), transparent);
 }
-[hidden] { display: none !important; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* while analysing: everything reads as paused, but stays legible (no blanket opacity) */
 fieldset:disabled label, fieldset:disabled .help, fieldset:disabled .chosen,
@@ -99,10 +98,9 @@ button.cta {
 .cta-edge { vector-effect: non-scaling-stroke; fill: none; stroke: rgba(63, 174, 132, 0.75); stroke-width: 2.4; stroke-linejoin: round; }
 .cta-body { fill: var(--accent-deep); transition: fill 160ms ease; }
 .cta-flecks { fill: var(--accent-deep); transition: fill 160ms ease, transform 200ms ease; }
-/* the label shares the wordmark's face (Ralmone, capitals only); the real word is visually hidden */
 .cta-label {
   position: relative; width: 146px; text-align: center;
-  font-family: "Ralmone", var(--text); font-weight: 400; font-size: 19px; letter-spacing: 0.08em;
+  font-family: var(--text); font-weight: 700; font-size: 17px; letter-spacing: .01em;
   line-height: 1; padding-top: 2px;
 }
 button.cta:hover .cta-body, button.cta:hover .cta-flecks { fill: var(--accent-hover); }
@@ -120,16 +118,6 @@ button.cta:disabled .cta-edge { stroke: rgba(195, 185, 168, 0.35); }
 
 /* honest waiting: one line, no stages, no percentages */
 .status { display: flex; align-items: center; gap: 14px; margin: var(--space-3) 0 0; font-weight: 700; color: var(--ivory); }
-.spinner {
-  width: 20px; height: 20px; flex: none; border-radius: 50%;
-  border: 2px solid rgba(63, 174, 132, 0.25); border-top-color: var(--accent);
-  animation: spin 1s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; border-color: var(--accent); }
-}
-
 .error-banner {
   margin: var(--space-3) 0 0; padding: 16px 20px; border-radius: var(--radius-sm);
   border: 1px solid rgba(240, 165, 148, 0.5); background: var(--error-wash); color: var(--ivory);
@@ -143,7 +131,6 @@ button.cta:disabled .cta-edge { stroke: rgba(195, 185, 168, 0.35); }
 .results { margin-top: var(--space-5); }
 .results:empty { margin-top: 0; }
 .results > header { padding-top: var(--space-4); border-top: 1px solid var(--accent-line); }
-.results header h1 { font-size: 42px; }
 
 @media (max-width: 720px) {
   .app-head h1 { font-size: 30px; }
@@ -151,7 +138,6 @@ button.cta:disabled .cta-edge { stroke: rgba(195, 185, 168, 0.35); }
   form.block { padding: 24px 16px; border-radius: var(--radius-md); }
   form.block::before { left: 16px; right: 16px; }
   .file-well { padding: 14px; }
-  .results header h1 { font-size: 32px; }
 }
 
 /* ---- hand-drawn outlines (sketch.js), after the researcher's sketch ----------------------
@@ -200,11 +186,16 @@ fieldset:disabled .sketch-line { stroke: var(--ink-3); stroke-opacity: 0.5; }
 .music-bg .tone2 { color: #17251d; }
 body > main { position: relative; z-index: 1; }
 
-/* ---- session page (/reading/<code>): the reading first, the upload after it ---- */
-.session .wordmark { max-width: 1120px; margin: 0 auto var(--space-4); }
+/* ---- saved reading (/reading/<code>) ---- */
+.session .app-bar {
+  max-width: 1120px; margin: 0 auto var(--space-4);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.session .wordmark { margin: 0; }
+.new-analysis { display: inline-flex; align-items: center; text-decoration: none; }
+.session .notice { max-width: 1120px; margin: 0 auto var(--space-3); }
 .session .results { margin-top: 0; }
 .session .results > header { padding-top: 0; border-top: 0; }
-.session .app-head { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--accent-line); }
 
 /* Real, optional processing choices; native checkboxes retain keyboard access. */
 .sketch-choice, .vocal-choice { margin: 1.3rem 0; }
@@ -213,3 +204,149 @@ body > main { position: relative; z-index: 1; }
   width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin: .15rem 0 0;
   accent-color: var(--accent-deep);
 }
+
+/* Upload workstation: one editorial column and one recording form. */
+.upload-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: start; gap: clamp(24px, 6vw, 88px); margin: 38px 0 0;
+}
+.upload-layout .app-head { margin: 0; padding-top: clamp(12px, 5vw, 68px); }
+.upload-layout .app-head h1 { font-size: clamp(2rem, 4.2vw, 3.6rem); max-width: 12em; }
+.upload-layout .app-head .intro { font-size: clamp(1rem, 1.8vw, 1.17rem); max-width: 26em; }
+.upload-layout form.block { width: 100%; margin: 0; padding: clamp(18px, 3vw, 32px); min-width: 0; }
+.upload-layout .field .help { font-size: .88rem; }
+.upload-metadata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.upload-metadata .field { display: flex; flex-direction: column; }
+.upload-metadata .help { margin: 4px 0 0; }
+.upload-layout .file-well { --choose-w: 128px; --choose-h: 44px; padding: 18px 14px; }
+.drop-hint { color: var(--ink-2); font-size: .88rem; margin: 8px 0 0; }
+.has-file input[type="file"] { color: transparent; }
+.has-file .drop-hint { display: none; }
+.sketched .file-well.dragging .sketch-well .sketch-fill,
+.sketched .file-well.has-file:not(.invalid) .sketch-well .sketch-fill { fill: #17271e; }
+.file-well.dragging .sketch-well .sketch-line { stroke-opacity: 1; }
+.file-well.dragging { background: #17271e; border-color: var(--accent); }
+.upload-layout .optional-field label { font-size: .96rem; }
+.upload-layout .optional-field input { font-size: 1rem; }
+.upload-layout .sketch-choice label, .upload-layout .vocal-choice label { font-size: .96rem; }
+.upload-layout button.cta { width: min(300px, 100%); padding-left: 50%; }
+.upload-layout .cta-label {
+  position: absolute; inset: 0 2% 0 50%; display: grid; place-items: center;
+  width: auto; padding: 2px 0 0; pointer-events: none;
+}
+.upload-layout button.cta:focus-visible::after { left: 49%; }
+@media (max-width: 820px) {
+  .upload-layout { grid-template-columns: minmax(0, 1fr); max-width: 620px; margin-inline: auto; }
+  .upload-layout .app-head { padding-top: 0; }
+}
+@media (max-width: 420px) {
+  .upload-layout { margin-top: 28px; }
+  .upload-metadata { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* The record is cover art. Its motion follows the pointer and the form state. */
+.upload-layout { --record-ink: #0d1915; --record-label: #c4fb89; --record-glow: #64d6a0; }
+.upload-layout .app-head { position: relative; width: 100%; padding-top: clamp(6px, 2vw, 28px); }
+.upload-layout .app-head h1 { max-width: 11em; text-wrap: balance; }
+.record-art {
+  --record-stage-height: clamp(240px, 29vw, 354px);
+  width: min(100%, 440px); height: var(--record-stage-height);
+  position: relative; isolation: isolate; margin-top: 20px;
+  display: grid; place-items: center; perspective: 760px;
+  background: radial-gradient(ellipse closest-side at 52% 54%, #336e4a38, #336e4a18 60%, transparent);
+}
+.record-art::before {
+  content: ""; position: absolute; inset: 5% 3%;
+  border: 1px solid #73bd9122; border-radius: 50%; transform: rotate(-20deg) scaleY(.61);
+}
+.record-art::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-linear-gradient(-28deg, transparent 0 27px, #42785a16 27px 28px);
+  mask-image: radial-gradient(ellipse closest-side, #000 34%, transparent);
+}
+.record-tilt {
+  width: min(77%, 330px, calc(var(--record-stage-height) - 16px)); aspect-ratio: 1;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+}
+.record-disc {
+  position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, transparent 0 3px, #a9ffca23 3.5px 4px, transparent 4.5px 6px),
+    conic-gradient(from 84deg, #18372b, #85e5b4 21deg, #18382c 35deg, #0b1711 75deg,
+      #162f25 150deg, #459b75 176deg, #123225 201deg, #0a1711 229deg, #0d1e15 335deg, #18372b);
+  border: 1px solid #89cbaa8c;
+  box-shadow: 0 10px 0 -4px #07130e, 0 26px 36px #0009, 0 0 50px #58b97b31;
+  transform: rotate(-21deg);
+}
+.record-disc::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(112deg, transparent 40%, #b5ffd768 49%, transparent 58%) 100% 0 / 250% 100%;
+  opacity: 0;
+}
+.record-label {
+  position: relative; width: 37%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: repeating-radial-gradient(circle, transparent 0 21px, #3a582c48 22px 23px, transparent 24px 31px),
+    linear-gradient(138deg, #ddffa4, var(--record-label) 56%, #75bf6a);
+  color: var(--record-ink); font: 400 clamp(34px, 6vw, 65px)/1 "Ralmone", var(--text);
+  box-shadow: 0 0 0 5px #142219; user-select: none;
+}
+.record-label::after {
+  content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--record-ink);
+  left: 50%; top: 50%; translate: -50% -50%;
+}
+.upload-layout:has(.has-file) .record-disc { box-shadow: 0 10px 0 -4px #07130e, 0 26px 36px #0009, 0 0 66px #74dc7b69; }
+.upload-layout .cta:not(:disabled) { color: #102012; }
+.upload-layout .cta:not(:disabled) .cta-body { fill: #b9ee85; }
+.upload-layout .cta:not(:disabled) .cta-edge { stroke: #ccffa0; }
+.upload-layout .cta:not(:disabled) .cta-flecks { fill: #8cc884; }
+.upload-layout .cta:not(:disabled):hover .cta-body { fill: #d3ff9e; }
+.sound-ticks { display: inline-flex; gap: 3px; align-items: center; height: 21px; }
+.sound-ticks i { height: 6px; width: 3px; background: #b9ee85; border-radius: 3px; }
+.sound-ticks i:nth-child(2) { height: 18px; animation-delay: -.3s; }
+.sound-ticks i:nth-child(3) { height: 13px; animation-delay: -.54s; }
+.sound-ticks i:nth-child(4) { height: 9px; animation-delay: -.12s; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.session) .app-bar .wordmark { animation: wordmark-in 470ms ease-out both; }
+  body:not(.session) .app-head h1 { animation: headline-in 620ms 70ms cubic-bezier(.2,.78,.22,1) both; }
+  body:not(.session) .app-head .intro { animation: form-in 480ms 200ms ease-out both; }
+  body:not(.session) #upload { animation: form-in 540ms 190ms cubic-bezier(.2,.78,.22,1) both; }
+  body:not(.session) #upload .sketch-panel .sketch-line { animation: outline-in 670ms 250ms ease-out backwards; }
+  body:not(.session) #upload:focus-within,
+  body:not(.session) #upload:focus-within .sketch-panel .sketch-line { animation: none; }
+  body:not(.session) .record-disc { animation: record-arrive 820ms 120ms cubic-bezier(.16,.83,.25,1) both; }
+  body:not(.session) .record-disc::after { animation: record-sheen 680ms 290ms ease-out; }
+  .record-tilt { transition: transform 320ms cubic-bezier(.2,.8,.25,1); }
+  .record-disc {
+    transition: rotate 880ms cubic-bezier(.17,.79,.22,1), box-shadow 450ms ease;
+  }
+  .record-art:hover .record-disc { rotate: 38deg; }
+  .upload-layout:has(.has-file) .record-disc { rotate: 78deg; }
+  .upload-layout:has(form[aria-busy="true"]) .record-disc { animation: record-spin 5s linear infinite; }
+  .sound-ticks i { animation: sound-tick 850ms ease-in-out infinite alternate; }
+  .sound-ticks i:nth-child(2) { animation-delay: -.3s; }
+  .sound-ticks i:nth-child(3) { animation-delay: -.54s; }
+  .sound-ticks i:nth-child(4) { animation-delay: -.12s; }
+}
+@keyframes wordmark-in {
+  from { opacity: .25; letter-spacing: .15em; }
+  50% { color: #c4fb89; }
+}
+@keyframes headline-in { from { clip-path: inset(-16px 100% -16px -10px); } to { clip-path: inset(-16px -24px -16px -10px); } }
+@keyframes form-in { from { opacity: .52; transform: translateY(12px); } }
+@keyframes outline-in {
+  from { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+}
+@keyframes record-arrive { from { transform: translateY(22px) scale(.86) rotate(-145deg); opacity: .15; } }
+@keyframes record-sheen {
+  from { background-position: 100% 0; opacity: 0; }
+  36%, 64% { opacity: .85; }
+  to { background-position: 0 0; opacity: 0; }
+}
+@keyframes record-spin { to { transform: rotate(339deg); } }
+@keyframes sound-tick { from { transform: scaleY(.48); } to { transform: scaleY(1); } }
+@media (max-width: 820px) {
+  .upload-layout .app-head h1 { max-width: 15em; }
+  .record-art { --record-stage-height: 160px; width: 100%; margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .record-tilt { transform: none; } }

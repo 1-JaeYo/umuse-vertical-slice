@@ -70,7 +70,7 @@ Run the artist's track beforehand, then open the reading directly, so nothing ha
 
 ```sh
 python3 scripts/pipeline.py p01          # analyse (the track must already be in the vault)
-open http://127.0.0.1:8765/reading/p01   # the reading on screen at once, the upload after it
+open http://127.0.0.1:8765/reading/p01   # open the saved reading
 ```
 
 The session tests whether the findings are useful first; the upload comes last, if at all.

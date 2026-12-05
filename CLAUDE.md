@@ -10,8 +10,8 @@ session. So the session runs in this order:
    `python3 scripts/pipeline.py <code>` so `results/<code>.json` is current and passes the check.
 2. **The session opens on http://127.0.0.1:8765/reading/<code>**: the reading is already on screen
    (the stored results, checked again on load) and the artist reads it aloud. Nothing runs live.
-3. **The upload is at the end of the page**, after the reading. Use it only if the session also
-   watches the artist upload a track; a failure there no longer costs the content findings.
+3. **Use “Analyze another track” after the reading** if the session also watches the artist
+   upload a track. This opens the upload form for that part of the session.
 
 Keep the two questions apart in the notes: comments on what the findings mean belong to step 2,
 comments on the upload belong to step 3.
@@ -30,9 +30,13 @@ no database, no task queue. Local development listens on 127.0.0.1 only. The use
 Railway hosting for both frontend and backend in one Docker service; see `DEPLOYMENT.md`. Hosted
 mode uses Gunicorn, requires access credentials, and stores participant data on a persistent volume.
 
-The only controls are the upload form and the Analyze button. While a track is being analysed
-the form is disabled and shows "Analyzing your track…" — no percentages and no time estimates.
-**The results themselves are not interactive**: no tabs, accordions, hover-to-reveal or links.
+While a track is being analysed the form is disabled and shows "Analyzing your track…" with no
+time estimates. After analysis, the browser opens the saved reading URL. Reloading fetches the
+same validated results. “Analyze another track” opens a fresh upload form.
+**Sprint 2 readings can be explored** through tabs that display one analysis section at a time.
+Chord timeline controls, section selection and disclosures let the reader inspect the evidence
+in each tab. Standalone exports show the full reading without controls. Keep the earlier
+round-one reference unchanged.
 
 The earlier static page is kept as a reference: `template.html` + `scripts/build.py` still build
 `out/<code>.html` from `data/<code>.json`, and `reference/p01.static-mockup.html` is the p01 page
@@ -217,7 +221,7 @@ guessing a range. Artists should see what they are being matched against.
 - Placeholder/lorem content of any kind
 - A progress bar, percentage or time estimate, or any simulated processing (a plain
   "Analyzing your track…" while real processing runs is fine)
-- Interactive controls in the results, or any control that does nothing
+- Controls that do nothing, and evidence accessible only on hover
 - Anything from the mix
 - A question to the artist, including what key the song is in
 - A figure for chord strength
@@ -248,11 +252,15 @@ guessing a range. Artists should see what they are being matched against.
   results; none when the margins are too narrow): texture only, aria-hidden, never carrying information.
   Major and minor chords, section boundaries and returns are told apart by shape and label
   (solid or dashed blocks, seams, diamonds), never by colour alone.
-- Motion only on real controls and state changes, brief, and off under reduced motion. Result
-  panels have no hover effects, so nothing in the results looks clickable.
-- Helvetica Neue for every text, headings and chord numerals included (installed on macOS; falls
-  back to Helvetica, then Arial), plus one bundled font: Ralmone (Natha Type) for the "uMuse"
-  wordmark, the upload headline and the Analyze label only, served from
+- A short opening sequence reveals the landing headline, lights the decorative record and traces
+  the upload outline on each load. The record also responds to a pointer and turns during
+  analysis. The reading reveals the chord scrubber on arrival and animates changes to selected
+  time windows, sections and evidence.
+  Respect reduced motion and keep keyboard focus visible.
+- Helvetica Neue for the interface, including Analyze, track titles, findings and chord numerals
+  (falls back to Helvetica, then Arial). Use heavier headings and aligned digits in the reading.
+  Ralmone (Natha Type) is used for the "uMuse" wordmark, the upload headline and the decorative
+  vinyl monogram. It is served from
   `web/static/fonts/`. Its licence is personal use only (`fonts/RALMONE-LICENSE.txt`): any
   commercial use of uMuse needs a bought licence or another font. No CDNs or external assets.
 

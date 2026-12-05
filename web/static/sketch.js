@@ -60,6 +60,7 @@
     const fill = document.createElementNS(NS, "path"), line = document.createElementNS(NS, "path");
     fill.setAttribute("class", "sketch-fill");
     line.setAttribute("class", "sketch-line");
+    if (cls === "sketch-panel") line.setAttribute("pathLength", "1");
     svg.append(fill, line);
     host.prepend(svg);
     const draw = () => {

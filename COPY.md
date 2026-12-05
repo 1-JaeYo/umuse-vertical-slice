@@ -205,6 +205,23 @@ No storage location is inferred for legacy readings with no processing_location 
 No range, density, duration or contour is inferred for an unavailable feature. These
 operational phrase settings need independent transcription and listening checks.
 
-The harmony heading is “The chords that repeat” only when `harmony.loop` exists;
-otherwise it is “The chords”. Available melody time labels round to tenths with
+The harmony heading is “The chords”. The repeating run appears beneath it only when
+`harmony.loop` exists. Available melody time labels round to tenths with
 minute rollover handled before formatting. Rounding does not change the stored times.
+
+
+## Sprint 2 reading controls
+
+| Control or view | Source |
+|---|---|
+| Estimated key and tempo beside the track title | harmony.key, harmony.mode, harmony.key_reading.ambiguous, groove.bpm |
+| Previous, next, range picker and timestamp scrubber | chord_source.covers_seconds, in windows of up to two 15-second rows. The overview uses chord_changes to mark the duration and kind of each chord. |
+| Repeating run and appearance buttons | harmony.loop.degrees and occurs_at_seconds |
+| Section selection, returning openings and link to chords | structure.sections[].start_seconds, end_seconds, repeats, chord_changes_per_beat and chord_source.covers_seconds |
+| Vocal phrase strip and expandable observations | melody.phrases[].start_seconds and end_seconds, with the previously documented phrase features |
+| Comparison summaries and evidence | matches[].dimensions, including scores, the two evidence intervals and reasons for unavailable dimensions |
+
+The paired excerpt bars compare the lengths of the two matched stretches on a shared
+scale. The adjacent timestamps locate the stretches in their respective recordings.
+The melody strip shows estimated phrase locations and durations. It does not draw
+a pitch curve. The standalone export expands the full reading without controls.

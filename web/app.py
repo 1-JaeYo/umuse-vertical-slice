@@ -12,8 +12,8 @@ structure and comparisons and the data check. Results that fail the check are
 never shown. One track is analysed at a time.
 
 For a user session, run the track beforehand (python3 scripts/pipeline.py p01) and open
-http://127.0.0.1:8765/reading/p01: the reading is on screen at once, and the upload comes
-after it, so the content is tested before the interface and nothing has to run live.
+http://127.0.0.1:8765/reading/p01 to review the saved results. Use "Analyze another track"
+afterward if the session includes an upload.
 """
 import json
 import hmac
@@ -106,7 +106,7 @@ def health():
 def app_shell():
     html = (STATIC / "index.html").read_text()
     description = ("The file is uploaded to this private uMuse server for analysis. Only upload music "
-                   "you have permission to process here. " if HOSTED else "The analysis runs on this computer: ")
+                   "you have permission to process here. " if HOSTED else "The analysis runs on this computer. ")
     option = ("<div class='field vocal-choice'><label><input type='checkbox' name='vocal_consent' value='yes'> "
               "Include experimental vocal melody</label><p class='help'>By selecting this, I confirm permission "
               "to generate a temporary vocal stem and keep melody estimates with this reading. The stem is "
@@ -123,7 +123,7 @@ def index():
 
 @app.get("/reading/<code>")
 def reading_page(code):
-    """The session page: a track analysed beforehand, shown at once, with the upload after it."""
+    """Open the app at a saved reading."""
     return app_shell()
 
 
