@@ -1,5 +1,4 @@
-// Hand-drawn outlines for the upload view, after the researcher's sketch: a wobbly solid edge for
-// the form panel, a wobbly dashed edge for the file well, and a wobbly outline for Choose File.
+// Hand-drawn outlines for the upload and reading views, after the researcher's sketch.
 // Each outline is an SVG drawn at the element's real size and redrawn when it resizes. A fixed
 // seed per element keeps the wobble the same every time, so nothing jitters. Decoration only:
 // every SVG is aria-hidden and ignores the pointer.
@@ -69,22 +68,41 @@
       Object.assign(svg.style, { left: `${r.x - PAD}px`, top: `${r.y - PAD}px`,
                                  width: `${r.w + PAD * 2}px`, height: `${r.h + PAD * 2}px` });
       svg.setAttribute("viewBox", `${-PAD} ${-PAD} ${r.w + PAD * 2} ${r.h + PAD * 2}`);
-      const d = curve(wobblyPoints(r.w, r.h, Math.min(radius, r.h / 2 - 1), amp, seed, step));
+      const corner = radius ?? parseFloat(getComputedStyle(host).borderTopLeftRadius);
+      const d = curve(wobblyPoints(r.w, r.h, Math.min(corner, r.w / 2 - 1, r.h / 2 - 1), amp, seed, step));
       fill.setAttribute("d", d);
       line.setAttribute("d", d);
+      if (cls === "sketch-surface") host.classList.add("sketched-surface");
     };
     draw();
-    if (window.ResizeObserver) new ResizeObserver(draw).observe(host);
     return draw;
   }
+
+  window.sketchReading = page => {
+    page._sketchResize?.disconnect();
+    const draws = new Map();
+    const observer = page._sketchResize = window.ResizeObserver ? new ResizeObserver(entries => {
+      for (const { target } of entries) draws.get(target)();
+    }) : null;
+    const surfaces = page.querySelectorAll(".reading-nav, [role='tabpanel'], .song-chart, .chord-motif, .section-inspector");
+    for (const [index, host] of surfaces.entries()) {
+      const panel = host.matches("[role='tabpanel']");
+      const nav = host.matches(".reading-nav");
+      draws.set(host, sketch(host, {
+        cls: "sketch-surface", seed: 41 + index, radius: nav ? null : panel ? 18 : 12,
+        amp: nav ? .8 : panel ? 2.2 : 1.4, step: panel ? 46 : 36,
+      }));
+      observer?.observe(host);
+    }
+  };
 
   const form = document.getElementById("upload");
   const well = document.querySelector(".file-well");
   const input = document.getElementById("audio");
   if (!form || !well || !input) return;
   document.documentElement.classList.add("sketched");   // CSS drops the straight borders only when this ran
-  sketch(form, { cls: "sketch-panel", seed: 11, radius: 26, amp: 2.2, step: 46 });
-  sketch(well, { cls: "sketch-well", seed: 23, radius: 20, amp: 1.8, step: 36 });
+  const formDraw = sketch(form, { cls: "sketch-panel", seed: 11, radius: 26, amp: 2.2, step: 46 });
+  const wellDraw = sketch(well, { cls: "sketch-well", seed: 23, radius: 20, amp: 1.8, step: 36 });
   // Choose File is the input's built-in button, sized in CSS (--choose-w by --choose-h), so its box is known
   const chooseDraw = sketch(well, {
     cls: "sketch-choose", seed: 37, radius: 12, amp: 1.2, step: 22,
@@ -94,5 +112,11 @@
       return { x: input.offsetLeft, y: input.offsetTop + (input.offsetHeight - h) / 2, w, h };
     },
   });
-  if (window.ResizeObserver) new ResizeObserver(chooseDraw).observe(input);
+  if (window.ResizeObserver) {
+    const draws = new Map([[form, formDraw], [well, wellDraw], [input, chooseDraw]]);
+    const observer = new ResizeObserver(entries => {
+      for (const { target } of entries) draws.get(target)();
+    });
+    for (const host of draws.keys()) observer.observe(host);
+  }
 })();

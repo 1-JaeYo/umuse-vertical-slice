@@ -245,8 +245,9 @@ guessing a range. Artists should see what they are being matched against.
   inline SVG (a block with streaks and flecks trailing left), and the form panel, the file well and
   Choose File get wobbly outlines drawn by `web/static/sketch.js` at their real size (seeded, so they
   never jitter; straight borders stay if the script doesn't run). Both are decoration only
-  (aria-hidden); the controls underneath are the native button and file input. The results keep
-  plain edges. Behind the whole app page, `web/static/notes.js` scatters the researcher's hand-drawn
+  (aria-hidden); the controls underneath are the native button and file input. The live results
+  use the same outlines on the tab bar, analysis panels and overview timeline frame.
+  Behind the whole app page, `web/static/notes.js` scatters the researcher's hand-drawn
   music symbols (notes, beams, clefs, accidentals, rests) as a fixed, seeded, sparse wallpaper in
   muted greens just above the page black, in the side margins only (never behind the form or the
   results; none when the margins are too narrow): texture only, aria-hidden, never carrying information.

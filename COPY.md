@@ -196,7 +196,7 @@ These lines describe optional, experimental analysis. They do not establish accu
 | Pitch span / Note density / Phrase length / Pitch movement: not available. {reason} | feature.available = false, reason_if_unavailable |
 | Melody: not analysed yet. {reason} | legacy melody.available = false; preserve its actual reason |
 | Matches in chord movement and section length | comparisons heading |
-| Chords compares the distances between successive chord roots. Shape compares the lengths of sections in order. Each match below is limited to those patterns; its evidence shows where they line up. | fixed method explanation before scores |
+| Scores run from 0 to 1. Open a match to see where the patterns line up. | scale and navigation text in the app, with the method under “What the scores compare” |
 | This recording was analysed on this computer. Its uploaded copy and results are stored in the local private vault and analysis folders. | track.processing_location = local |
 | This recording was analysed on the hosted uMuse service. Its uploaded copy and results are stored on the service's private volume. | track.processing_location = hosted |
 | Vocal separation: {separator} {separator_version}, {model}. Pitch estimates: {tool} {version}. | melody.source; available melody only |
@@ -215,13 +215,22 @@ minute rollover handled before formatting. Rounding does not change the stored t
 | Control or view | Source |
 |---|---|
 | Estimated key and tempo beside the track title | harmony.key, harmony.mode, harmony.key_reading.ambiguous, groove.bpm |
-| Previous, next, range picker and timestamp scrubber | chord_source.covers_seconds, in windows of up to two 15-second rows. The overview uses chord_changes to mark the duration and kind of each chord. |
+| Overview rings, timeline and marker | track.duration_seconds sets the length of both views. Structure and vocal phrases use their start and end fields. Chord spans run from each change to the next within chord_source.covers_seconds. Both views follow the marker. |
+| Previous, next, range picker and timestamp scrubber | chord_source.covers_seconds, in windows of up to two 15-second rows. The chord scrubber uses chord_changes to mark the duration and kind of each chord. |
 | Repeating run and appearance buttons | harmony.loop.degrees and occurs_at_seconds |
 | Section selection, returning openings and link to chords | structure.sections[].start_seconds, end_seconds, repeats, chord_changes_per_beat and chord_source.covers_seconds |
 | Vocal phrase strip and expandable observations | melody.phrases[].start_seconds and end_seconds, with the previously documented phrase features |
-| Comparison summaries and evidence | matches[].dimensions, including scores, the two evidence intervals and reasons for unavailable dimensions |
+| Tempo dial | groove.bpm gives the estimated whole-track tempo. The dial shows detected beat times from the first beat through up to eight seconds of the recording. |
+| Comparison score rings and evidence | matches[].dimensions. A complete ring represents 1. Available scores use a fixed 0–1 scale. The expanded evidence gives the two time intervals and reasons for unavailable dimensions. |
 
 The paired excerpt bars compare the lengths of the two matched stretches on a shared
 scale. The adjacent timestamps locate the stretches in their respective recordings.
 The melody strip shows estimated phrase locations and durations. It does not draw
 a pitch curve. The standalone export expands the full reading without controls.
+
+The Overview uses a shared time axis so musicians can compare the timing of findings across
+lanes. Moving from Overview to Chords or Structure carries the selected time when that tab
+has coverage. The chart draws in once when it opens, and the cursor follows the reader's
+input. This takes inspiration from [Karvio's animated tab switch](https://dribbble.com/shots/27340882-Karvio-Animated-Bar-Chart-with-Tab-Switch)
+and [Heer and Robertson's study of animated transitions](https://idl.uw.edu/papers/animated-transitions).
+Whether musicians find the timeline easier to read is a question for user testing.

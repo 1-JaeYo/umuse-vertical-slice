@@ -158,6 +158,19 @@ button.cta:disabled .cta-edge { stroke: rgba(195, 185, 168, 0.35); }
 .sketch-panel { filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.45)); }
 .sketch-panel .sketch-fill { fill: var(--glass); }
 .sketch-panel .sketch-line { stroke: var(--accent); stroke-opacity: 0.6; stroke-width: 1.6; }
+/* The reading uses the same drawn edge. Denser fills keep the sticky tabs and charts readable. */
+.interactive-reading .sketched-surface {
+  background: transparent; border-color: transparent; box-shadow: none; isolation: isolate;
+}
+.interactive-reading [role="tabpanel"].sketched-surface::before { content: none; }
+:is(.song-chart, .chord-motif, .section-inspector).sketched-surface { position: relative; }
+.sketch-surface { z-index: -1; }
+.sketch-surface .sketch-fill { fill: #211f1a; }
+.harmony-block > .sketch-surface .sketch-fill { fill: #202a22; }
+.reading-nav > .sketch-surface .sketch-fill { fill: #141c17; }
+.song-chart > .sketch-surface .sketch-fill { fill: #141a15; }
+:is(.chord-motif, .section-inspector) > .sketch-surface .sketch-fill { fill: #19251c; }
+.sketch-surface .sketch-line { stroke: var(--accent); stroke-opacity: .58; stroke-width: 1.4; }
 /* the file well: darker fill, dashed wobbly edge */
 .sketch-well .sketch-fill { fill: rgba(14, 13, 11, 0.55); }
 .sketch-well .sketch-line { stroke: var(--accent); stroke-opacity: 0.6; stroke-width: 1.5; stroke-dasharray: 7 7; }

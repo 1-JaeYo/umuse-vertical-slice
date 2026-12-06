@@ -10,6 +10,7 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
   const KEY_FIT_CAUTION = 0.5;
 
   const music = DATA.music, harmony = music.harmony, structure = music.structure, groove = music.groove;
+  const duration = DATA.track.duration_seconds;
 
   function el(tag, attrs, ...kids) {
     const n = document.createElement(tag);
@@ -20,6 +21,16 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
       n.append(typeof k === "string" ? document.createTextNode(k) : k);
     return n;
   }
+  function svg(tag, attrs, ...children) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    node.append(...children);
+    return node;
+  }
+  function ring(radius, cls, start = 0, end = 1) {
+    return svg("circle", { cx: 50, cy: 50, r: radius, class: cls, pathLength: 1,
+      "stroke-dasharray": `${end - start} ${1 - (end - start)}`, "stroke-dashoffset": -start });
+  }
   const clock = s => { const r = Math.round(s); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`; };
   const around = s => `around ${clock(s)}`;
   const list = xs => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
@@ -27,6 +38,8 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
   const chordLabel = c => c.degree + (c.detail || "") + (c.bass_degree ? `/${c.bass_degree}` : "");
   const isMinor = d => /^[b#]?[iv]+$/.test(d);
   const timeRange = (a, b) => `${clock(a)}–${clock(b)}`;
+  const containsTime = (start, end, time) =>
+    start <= time && (time < end || (time === duration && end === duration));
   const control = (label, cls = "reading-button", attrs = {}) =>
     el("button", { type: "button", class: cls, ...attrs }, label);
   function disclosure(label, content, open = false) {
@@ -40,15 +53,25 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
       section.setAttribute("role", "tabpanel");
       section.setAttribute("aria-labelledby", `tab-${id}`);
       section.tabIndex = 0;
-      section.hidden = id !== "chords";
+      section.hidden = id !== activeTab;
       panels.set(id, section);
     }
     page.append(section);
   }
-  let showChordTime;
+  let showChordTime, showSectionTime, overviewTime;
   const panels = new Map();
   const tabs = new Map();
-  let activeTab = "chords";
+  let activeTab = "overview";
+  let tabPill;
+  function placeTabPill(animate) {
+    const tab = tabs.get(activeTab);
+    if (!tabPill || !tab || !tab.offsetWidth) return;
+    tabPill.classList.toggle("is-instant", !animate);
+    tabPill.style.width = `${tab.offsetWidth}px`;
+    tabPill.style.height = `${tab.offsetHeight}px`;
+    tabPill.style.transform = `translate(${tab.offsetLeft}px, ${tab.offsetTop}px)`;
+    if (!animate) tabPill.getBoundingClientRect();   // commit the jump before transitions return
+  }
   if (interactive) page.classList.add("interactive-reading");
   function animateChange(node, keyframes, duration) {
     if (!interactive || !node.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -142,7 +165,7 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
     "This recording was marked as a short sketch or excerpt. The findings describe only the audio supplied. Reference-song matches were not run."));
   document.title = IDENTITY ? `${IDENTITY.title}: uMuse reading` : `Track ${DATA.track.code}: uMuse reading`;
   if (interactive) {
-    const sections = [["chords", "Chords"], ["shape", "Structure"], ["tempo", "Tempo"],
+    const sections = [["overview", "Overview"], ["chords", "Chords"], ["shape", "Structure"], ["tempo", "Tempo"],
       ["melody", "Melody"], ["matches", "Comparisons"]];
     const nav = el("div", { class: "reading-nav", role: "tablist", "aria-label": "Analysis sections" });
     for (const [index, [id, label]] of sections.entries()) {
@@ -164,6 +187,25 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
       nav.append(tab);
     }
     page.append(nav);
+    // One indicator glides between tabs instead of the selected style jumping. Decoration only.
+    tabPill = el("span", { class: "tab-pill", "aria-hidden": "true" });
+    nav.prepend(tabPill);
+    nav.classList.add("has-pill");
+    if (window.ResizeObserver) {
+      const placeNow = () => placeTabPill(false);
+      const resize = new ResizeObserver(placeNow);
+      resize.observe(nav);
+      tabs.forEach(tab => resize.observe(tab));
+    }
+    requestAnimationFrame(() => placeTabPill(false));
+    // A soft backdrop behind the tabs once they pin, so the panel doesn't show around them.
+    let stuckFrame = 0;
+    const checkStuck = () => {
+      stuckFrame = 0;
+      nav.classList.toggle("is-stuck", nav.getBoundingClientRect().top <= 9 && window.scrollY > 0);
+    };
+    window.addEventListener("scroll", () => { stuckFrame ||= requestAnimationFrame(checkStuck); }, { passive: true });
+    checkStuck();
   }
 
   function selectTab(id) {
@@ -172,7 +214,8 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
       // Return to the top of the workspace when leaving a scrolled panel.
       const offset = head.getBoundingClientRect().bottom;
       if (offset < 0) window.scrollBy({ top: offset, behavior: "instant" });
-      panels.get(activeTab).hidden = true;
+      const previous = activeTab;
+      panels.get(previous).hidden = true;
       tabs.get(activeTab).setAttribute("aria-selected", "false");
       tabs.get(activeTab).tabIndex = -1;
       activeTab = id;
@@ -180,11 +223,125 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
       tabs.get(id).setAttribute("aria-selected", "true");
       tabs.get(id).tabIndex = 0;
       layouts.forEach(layout => layout());
-      animateChange(next, [{ opacity: .55, transform: "translateX(8px)" },
-        { opacity: 1, transform: "translateX(0)" }], 220);
+      if (previous === "overview" && overviewTime !== undefined) {
+        if (id === "chords") {
+          const [start, end] = harmony.chord_source?.covers_seconds ?? [];
+          if (containsTime(start, end, overviewTime)) showChordTime?.(overviewTime);
+        }
+        if (id === "shape") showSectionTime?.(overviewTime);
+      }
+      placeTabPill(true);
+      // Slide in from the side you moved toward, so the tabs read as a row of places.
+      const order = [...tabs.keys()];
+      const shift = order.indexOf(id) > order.indexOf(previous) ? 14 : -14;
+      animateChange(next, [{ opacity: 0, transform: `translateX(${shift}px)` },
+        { opacity: 1, transform: "translateX(0)" }], 280);
     }
     tabs.get(id).focus({ preventScroll: true });
   }
+
+  const chordSpans = harmony.available ? harmony.chord_changes.flatMap((chord, i, chords) => {
+    const [from, to] = harmony.chord_source.covers_seconds;
+    const start = Math.max(from, chord.at_seconds);
+    const end = Math.min(to, chords[i + 1]?.at_seconds ?? to);
+    return end > start ? [{ start, end, chord }] : [];
+  }) : [];
+  const chordKind = degree => degree === "N" ? "gap" : isMinor(degree) ? "minor" : "major";
+
+  function overviewBlock() {
+    const title = "Your song at a glance";
+    const sections = structure.available ? structure.sections : [];
+    const phrases = music.melody.available ? music.melody.phrases : [];
+    if (!duration || !(chordSpans.length || sections.length || phrases.length))
+      return unavailableBlock(title, "There are no timeline estimates for this recording. The other tabs explain what is available.");
+
+    const block = el("section", { class: "block song-overview" }, el("h2", {}, title));
+    const chart = el("div", { class: "song-chart" });
+    const rings = [];
+    const stamp = el("span", { class: "song-stamp", "aria-hidden": "true" });
+    const slider = el("input", { type: "range", min: "0", max: String(duration), step: "any", value: "0",
+      "aria-label": "Explore the song timeline" });
+    const axis = el("div", { class: "song-axis", "aria-hidden": "true" },
+      [0, .25, .5, .75, 1].map(fraction => el("span", {}, clock(duration * fraction))));
+    chart.append(el("div", { class: "song-axis-row" }, el("span", {}, "Time"), axis));
+
+    const lane = (name, items, kind) => {
+      const radius = 43 - rings.length * 9;
+      const points = items.map((item, index) => ({
+        start: (item.start ?? item.start_seconds) / duration,
+        end: (item.end ?? item.end_seconds) / duration,
+        kind: kind(item, index),
+      }));
+      const marks = points.map(p => ring(radius, `orbit-mark ${p.kind}`, p.start, p.end));
+      const spans = points.map(p => el("span", { class: `song-mark ${p.kind}`, style: {
+        left: `${p.start * 100}%`, width: `${(p.end - p.start) * 100}%` } }));
+      rings.push(svg("g", {}, ring(radius, "orbit-track"), svg("g", { mask: "url(#song-ring-reveal)" }, ...marks)));
+      chart.append(el("div", { class: "song-lane", "aria-hidden": "true" },
+        el("span", {}, name), el("div", { class: "song-plot" },
+          el("div", { class: "song-ink" }, spans), el("span", { class: "song-cursor" }))));
+    };
+    if (sections.length) lane("Structure", sections, (_s, i) => i % 2 ? "section-alt" : "section");
+    if (chordSpans.length) lane("Chords", chordSpans, s => chordKind(s.chord.degree));
+    if (phrases.length) lane("Vocal phrases", phrases, () => "phrase");
+    chart.append(el("div", { class: "song-seek" }, el("span", { "aria-hidden": "true" }, "Explore"),
+      el("div", { class: "song-slider" }, slider)));
+
+    const needle = svg("g", { class: "orbit-needle" }, svg("line", { x1: 70, y1: 50, x2: 98, y2: 50 }),
+      svg("circle", { cx: 97, cy: 50, r: 1.7 }));
+    const record = el("div", { class: "song-record", "aria-hidden": "true" },
+      svg("svg", { viewBox: "0 0 100 100", class: "data-orbit", focusable: "false" },
+        svg("defs", {}, svg("mask", { id: "song-ring-reveal", maskUnits: "userSpaceOnUse",
+          x: 0, y: 0, width: 100, height: 100 }, ring(34, "orbit-reveal"))),
+        svg("g", { transform: "rotate(-90 50 50)" }, ...rings, needle)),
+      stamp);
+    const readout = el("dl", { class: "song-readout" });
+    const datum = name => {
+      const value = el("dd", {});
+      readout.append(el("div", {}, el("dt", {}, name), value));
+      return value;
+    };
+    const sectionValue = sections.length ? datum("Estimated section") : null;
+    const chordValue = chordSpans.length ? datum("Estimated chord") : null;
+    const phraseValue = phrases.length ? datum("Estimated vocal phrase") : null;
+    function update(time) {
+      chart.style.setProperty("--cursor", `${time / duration * 100}%`);
+      needle.style.setProperty("--angle", `${time / duration * 360}deg`);
+      stamp.textContent = clock(time);
+      const context = [];
+      if (sectionValue) {
+        const index = sections.findIndex(s => containsTime(s.start_seconds, s.end_seconds, time));
+        const s = sections[index];
+        sectionValue.textContent = s ? `Section ${index + 1} · ${timeRange(s.start_seconds, s.end_seconds)}` : "No section estimate";
+        context.push(sectionValue.textContent);
+      }
+      if (chordValue) {
+        const span = chordSpans.find(s => containsTime(s.start, s.end, time));
+        const covered = containsTime(...harmony.chord_source.covers_seconds, time);
+        chordValue.textContent = span ? (span.chord.degree === "N" ? "No clear chord" : chordLabel(span.chord))
+          : covered ? "No chord estimate" : "Outside chord coverage";
+        context.push(span && span.chord.degree !== "N" ? `Chord ${chordValue.textContent}` : chordValue.textContent);
+      }
+      if (phraseValue) {
+        const index = phrases.findIndex(p => containsTime(p.start_seconds, p.end_seconds, time));
+        phraseValue.textContent = index < 0 ? "No phrase detected here" : `Phrase ${index + 1}`;
+        context.push(phraseValue.textContent);
+      }
+      slider.setAttribute("aria-valuetext", [`Around ${clock(time)}`, ...context].join(", "));
+    }
+    slider.addEventListener("input", () => {
+      overviewTime = Number(slider.value);
+      update(overviewTime);
+    });
+    update(0);
+    const timeline = el("div", { class: "song-timeline" }, el("p", { class: "note" },
+      "The rings and timeline show the same moments. Move the marker to explore."), chart, readout);
+    if (chordSpans.length) timeline.append(el("div", { class: "chord-legend song-legend" },
+      el("span", { class: "legend-major" }, "Major chord"), el("span", { class: "legend-minor" }, "Minor chord"),
+      el("span", { class: "legend-none" }, "No chord shown")));
+    block.append(el("div", { class: "song-orbit-layout" }, record, timeline));
+    return block;
+  }
+  if (interactive) appendSection("overview", overviewBlock());
 
   // ---- harmony ----------------------------------------------------------------------------
   function harmonyBlock() {
@@ -198,11 +355,12 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
 
     if (harmony.loop) {
       const starts = harmony.loop.occurs_at_seconds;
-      b.append(el("div", { class: "chord-motif" }, el("span", { class: "motif-label" }, "Repeating chord run"),
+      const motif = el("div", { class: "chord-motif" }, el("span", { class: "motif-label" }, "Repeating chord run"),
         el("div", { class: "motif-run", role: "img", "aria-label": harmony.loop.degrees.join(" then ") },
-          harmony.loop.degrees.map(degree => el("span", { class: "motif-chord", "aria-hidden": "true" }, degree)))));
-      const shown = starts.length > 8 ? [...starts.slice(0, 8).map(around), `${starts.length - 8} more times after that`]
-                                      : starts.map(around);
+          harmony.loop.degrees.map((degree, i) => el("span", { class: "motif-step", "aria-hidden": "true",
+            style: { animationDelay: `${Math.min(i, 9) * 50}ms` } },
+            el("span", { class: "motif-chord " + chordKind(degree) }, degree)))));
+      b.append(motif);
       if (interactive) {
         const stamps = el("div", { class: "time-buttons" });
         for (const t of starts) {
@@ -214,8 +372,10 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
           });
           stamps.append(button);
         }
-        b.append(disclosure(`Where it repeats · ${starts.length} appearances`, stamps));
+        motif.append(disclosure(`Where it repeats · ${starts.length} appearances`, stamps));
       } else {
+        const shown = starts.length > 8 ? [...starts.slice(0, 8).map(around), `${starts.length - 8} more times after that`]
+                                        : starts.map(around);
         b.append(el("p", {}, (whole ? "Across the song" : `In the stretch we could read (${clock(from)}–${clock(to)})`) +
           `, this run appears ${starts.length} times: ${list(shown)}.`));
       }
@@ -309,12 +469,8 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
       const scrubTime = el("span", { class: "scrub-time", "aria-hidden": "true" }, clock(from));
       const overview = el("div", { class: "scrub-overview", "aria-hidden": "true" });
       const windowBox = el("span", { class: "scrub-window" });
-      changes.forEach((chord, i) => {
-        const start = Math.max(from, chord.at_seconds);
-        const end = Math.min(to, changes[i + 1]?.at_seconds ?? to);
-        if (end <= start) return;
-        const kind = chord.degree === "N" ? " gap" : isMinor(chord.degree) ? " minor" : " major";
-        overview.append(el("span", { class: "scrub-segment" + kind, style: {
+      chordSpans.forEach(({ start, end, chord }) => {
+        overview.append(el("span", { class: "scrub-segment " + chordKind(chord.degree), style: {
           left: `${(start - from) / length * 100}%`, width: `${(end - start) / length * 100}%` } }));
       });
       overview.append(windowBox);
@@ -433,7 +589,7 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
     const map = el("div", { class: "map", "aria-hidden": "true" });
     const spanStyle = (a, b) => ({ left: `${a / dur * 100}%`, width: `${(b - a) / dur * 100}%` });
     const bars = secs.map((s, i) => el("div", { class: "part" + (i === secs.length - 1 ? " last" : ""),
-      style: spanStyle(s.start_seconds, s.end_seconds) },
+      style: { ...spanStyle(s.start_seconds, s.end_seconds), animationDelay: `${Math.min(i, 10) * 38}ms` } },
       (s.end_seconds - s.start_seconds) / dur >= .05 ? String(i + 1) : ""));
     map.append(...bars);
     if (harmony.available) {
@@ -446,15 +602,21 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
     const marker = t => el("div", { class: "return", style: { left: `${t / dur * 100}%` } });
     b.append(map, el("div", { class: "map-endpoints", "aria-hidden": "true" }, el("span", {}, "0:00"), el("span", {}, clock(dur))));
     const describeSection = (s, i, withAction = false) => {
-      const info = el("div", { class: "section-info" },
-        el("h3", {}, `Section ${i + 1} · ${timeRange(s.start_seconds, s.end_seconds)}`));
+      const title = `Section ${i + 1}`;
+      const range = timeRange(s.start_seconds, s.end_seconds);
+      const info = el("div", { class: "section-info" }, withAction
+        ? el("div", { class: "section-summary" }, el("h3", {}, title), el("span", { class: "section-range" }, range))
+        : el("h3", {}, `${title} · ${range}`));
       if (s.repeats.length && withAction) info.append(el("p", {}, "A similar opening appears again around"),
-        el("ul", { class: "return-times", "aria-label": "Approximate return times" },
-          s.repeats.map(t => el("li", {}, clock(t)))));
+        el("ul", { class: "return-times", role: "list", "aria-label": "Approximate return times" },
+          s.repeats.map((t, i) => el("li", { style: { animationDelay: `${Math.min(i, 9) * 35}ms` } },
+            el("span", { "aria-hidden": "true" }, "◇"), clock(t)))));
       else if (s.repeats.length) info.append(el("p", {}, `A similar opening appears again ${list(s.repeats.map(around))}.`));
       else if (secs.length === 1) info.append(el("p", {}, "The software had no later section in which to look for this opening."));
       else info.append(el("p", {}, "The software found no clear return of this opening in a later section."));
-      if (s.chord_changes_per_beat) info.append(el("p", {}, `The chords change about once every ${fixed(1 / s.chord_changes_per_beat, 1)} beats in the covered audio.`));
+      const stats = withAction ? el("div", { class: "section-actions" }) : info;
+      if (s.chord_changes_per_beat) stats.append(el("p", {}, "The chords change about once every ",
+        el("strong", {}, `${fixed(1 / s.chord_changes_per_beat, 1)} beats`), " in the covered audio."));
       if (withAction && harmony.available) {
         const [start, end] = harmony.chord_source.covers_seconds;
         if (Math.max(start, s.start_seconds) < Math.min(end, s.end_seconds)) {
@@ -463,15 +625,17 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
             selectTab("chords");
             showChordTime(Math.max(start, s.start_seconds));
           });
-          info.append(button);
+          stats.append(button);
         }
       }
+      if (withAction && stats.childElementCount) info.append(stats);
       return info;
     };
     if (interactive && secs.length > 1) {
       const activeBand = el("div", { class: "section-active-band" });
       map.prepend(activeBand);
-      const panel = el("div", { id: "section-inspector", class: "section-inspector", "aria-live": "polite" });
+      const detail = el("div", { "aria-live": "polite" });
+      const panel = el("div", { id: "section-inspector", class: "section-inspector" }, detail);
       const options = el("div", { class: "section-picker", role: "group", "aria-label": "Choose a detected section" });
       const buttons = secs.map((s, i) => {
         const button = control(String(i + 1), "reading-button", { "aria-label": `Section ${i + 1}, ${timeRange(s.start_seconds, s.end_seconds)}`,
@@ -493,10 +657,14 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
           dot.style.setProperty("--reveal-delay", `${Math.min(i, 10) * 24}ms`);
           return dot;
         }));
-        panel.replaceChildren(describeSection(s, index, true));
-        animateChange(panel.firstElementChild, [{ opacity: .48, transform: "translateY(7px)" },
+        detail.replaceChildren(describeSection(s, index, true));
+        animateChange(detail.firstElementChild, [{ opacity: .48, transform: "translateY(7px)" },
           { opacity: 1, transform: "translateY(0)" }], 260);
       }
+      showSectionTime = time => {
+        const index = secs.findIndex(s => containsTime(s.start_seconds, s.end_seconds, time));
+        if (index >= 0) selectSection(index);
+      };
       b.append(el("p", { class: "note" }, "Choose a section to see its timing. Diamonds mark later appearances of its opening."),
         options, panel);
       selectSection(0);
@@ -520,11 +688,32 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
   function tempoBlock() {
     if (!groove.available) return unavailableBlock("Tempo", groove.reason_if_unavailable);
     const bc = groove.beat_confidence, band = BEAT_BANDS.find(([edge]) => bc.value < edge)[1];
-    return el("section", { class: "block tempo-block" }, el("h2", {}, "Tempo"),
-      el("p", { class: "tempo-figure" }, el("strong", {}, String(Math.round(groove.bpm))), " estimated beats per minute"),
-      el("p", { class: "note" }, `The software rated how clearly it could follow the beat at ${fixed(bc.value, 1)} on its ` +
+    const bpm = String(Math.round(groove.bpm));
+    const confidence = el("p", { class: "note" }, `The software rated how clearly it could follow the beat at ${fixed(bc.value, 1)} on its ` +
         `0–${fixed(bc.scale_max, 1)} scale. That is in the "${band}" band; ` +
-        "above 3.5 counts as excellent, below 1 as very low."));
+        "above 3.5 counts as excellent, below 1 as very low.");
+    const b = el("section", { class: "block tempo-block" }, el("h2", {}, "Tempo"));
+    const start = groove.beats_seconds[0], end = Math.min(start + 8, duration);
+    const beats = groove.beats_seconds.filter(t => t < end);
+    if (!interactive || beats.length < 2) {
+      b.append(el("p", { class: "tempo-figure" }, el("strong", {}, bpm), " estimated beats per minute"), confidence);
+      return b;
+    }
+    const sample = timeRange(start, end);
+    const ticks = beats.map(t => svg("line", {
+      x1: 84, x2: 95, y1: 50, y2: 50, class: "tempo-tick",
+      transform: `rotate(${(t - start) / (end - start) * 360 - 90} 50 50)`,
+      style: `animation-delay: ${(t - start) / (end - start) * 650}ms`
+    }));
+    const dial = el("div", { class: "tempo-dial" },
+      svg("svg", { viewBox: "0 0 100 100", class: "data-orbit", "aria-hidden": "true", focusable: "false" },
+        ring(40, "orbit-track"), ...ticks),
+      el("p", { class: "tempo-dial-value" }, el("strong", {}, bpm), el("span", {}, "estimated BPM")));
+    b.append(el("div", { class: "tempo-dial-layout" }, dial,
+      el("div", {}, el("p", {}, `Detected beats around ${sample}`),
+        el("p", { class: "note" }, "Each line marks a detected beat. Wider gaps mean more time between beats."),
+        confidence)));
+    return b;
   }
   appendSection("tempo", tempoBlock());
 
@@ -539,8 +728,9 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
       return `${Math.floor(ticks / 600)}:${fixed((ticks % 600) / 10, 1).padStart(4, "0")}`; };
     const trackLength = DATA.track.duration_seconds;
     const ribbon = el("div", { class: "phrase-ribbon", "aria-hidden": "true" });
-    const phraseBars = melody.phrases.map(p => el("span", { style: {
-      left: `${p.start_seconds / trackLength * 100}%`, width: `${(p.end_seconds - p.start_seconds) / trackLength * 100}%` } }));
+    const phraseBars = melody.phrases.map((p, i) => el("span", { style: {
+      left: `${p.start_seconds / trackLength * 100}%`, width: `${(p.end_seconds - p.start_seconds) / trackLength * 100}%`,
+      animationDelay: `${Math.min(i, 12) * 44}ms` } }));
     ribbon.append(...phraseBars);
     b.append(ribbon, el("div", { class: "map-endpoints", "aria-hidden": "true" },
       el("span", {}, "0:00"), el("span", {}, clock(trackLength))));
@@ -599,14 +789,25 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
     return panel;
   }
 
+  function scoreDial(name, score) {
+    const dial = svg("svg", { viewBox: "0 0 100 100", class: "data-orbit", "aria-hidden": "true", focusable: "false" },
+      svg("g", { transform: "rotate(-90 50 50)" }, ring(44, "orbit-track"), ring(44, "score-arc", 0, score)));
+    return el("span", { class: "match-score" },
+      el("span", { class: `match-dial ${name === "Shape" ? "shape-score" : ""}` }, dial, el("span", {}, fixed(score, 2))),
+      el("span", {}, name));
+  }
+
   function comparisonsBlock() {
     const comp = DATA.comparisons, pc = DATA.population_context;
     const b = el("section", { class: "block comparison-block" }, el("h2", {}, "Matches in chord movement and section length"));
     if (!comp.available) b.append(el("p", { class: "unavailable" }, comp.reason_if_unavailable));
     if (comp.available) {
-      b.append(el("p", {}, "Chords compares how far each chord root moves to the next, so the result holds in either key reading. " +
-        "Shape compares the lengths of sections in order. Scores run from 0 to 1." +
-        (interactive ? " Open a match to see where the patterns line up." : "")));
+      const explanation = "Chords compares how far each chord root moves to the next, so the result holds in either key reading. " +
+        "Shape compares the lengths of sections in order.";
+      if (interactive) {
+        b.append(el("p", {}, "Scores run from 0 to 1. Open a match to see where the patterns line up."),
+          disclosure("What the scores compare", el("p", {}, explanation)));
+      } else b.append(el("p", {}, explanation + " Scores run from 0 to 1."));
     }
 
     const groups = [
@@ -632,10 +833,12 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
         if (interactive) {
           const scores = [["Chords", m.dimensions.harmony], ["Shape", m.dimensions.structure]]
             .filter(([, dim]) => dim.available);
-          box.append(disclosure(el("span", { class: "match-summary" },
+          const row = disclosure(el("span", { class: "match-summary" },
             el("span", {}, el("strong", {}, m.title), el("span", { class: "who" }, artist)),
-            el("span", { class: "match-scores" }, scores.map(([name, dim]) =>
-              el("span", {}, `${name} ${fixed(dim.score, 2)}`)))), evidence));
+            el("span", { class: "match-scores" }, scores.map(([name, dim]) => scoreDial(name, dim.score)),
+              el("span", { class: "match-toggle", "aria-hidden": "true" }))), evidence);
+          row.classList.add("match-disclosure");
+          box.append(row);
         } else {
           box.append(el("div", { class: "match" }, el("h4", {}, m.title), el("p", { class: "who" }, artist), evidence));
         }
@@ -661,4 +864,5 @@ function renderReading(DATA, IDENTITY, page, { interactive = false } = {}) {
     footer.append(el("p", {}, `Vocal separation: ${m.separator} ${m.separator_version}, ${m.model}. Pitch estimates: ${m.tool} ${m.version}.`));
   }
   page.append(footer);
+  if (interactive) window.sketchReading?.(page);
 }
