@@ -258,8 +258,18 @@ guessing a range. Artists should see what they are being matched against.
   analysis. The reading reveals the chord scrubber on arrival and animates changes to selected
   time windows, sections and evidence.
   Respect reduced motion and keep keyboard focus visible.
-- Helvetica Neue for the interface, including Analyze, track titles, findings and chord numerals
-  (falls back to Helvetica, then Arial). Use heavier headings and aligned digits in the reading.
+- Hand-drawn type, self-hosted under the SIL Open Font License (licences beside the files in
+  `web/static/fonts/`, `@font-face` in `app.css`), so every device sees the same type:
+  **Architects Daughter** for headings (h1–h4 in the reading): a hand-lettered face that matches
+  the drawn outlines. It has one thin weight, so a hairline text stroke in the text colour
+  thickens it for screen-shares; keep headings at or above their current sizes.
+  **Shantell Sans** (variable: weight, informality, bounce) for everything else: body copy,
+  controls, the analysis tabs (spaced uppercase), labels, chord numerals and figures. Reading text
+  uses informality 45; chord numerals, large figures and timestamps use informality 12 with
+  tabular digits. Its capital I carries crossbars, so I, i and l never blur, and its zero is
+  plain. Bounce stays at 0 on data. The Analyze label uses it too (informality 30).
+  Helvetica Neue, Helvetica and Arial are fallbacks only;
+  the standalone export, which carries no font files, uses them.
   Ralmone (Natha Type) is used for the "uMuse" wordmark, the upload headline and the decorative
   vinyl monogram. It is served from
   `web/static/fonts/`. Its licence is personal use only (`fonts/RALMONE-LICENSE.txt`): any

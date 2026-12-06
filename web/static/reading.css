@@ -39,9 +39,15 @@
     --radius-sm: 7px;
     --shadow: 0 1px 0 rgba(255, 244, 222, 0.05) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.75);
     --space-1: 6px; --space-2: 12px; --space-3: 20px; --space-4: 32px; --space-5: 48px;
-    /* Helvetica Neue for the reading and form. Ralmone is used for the landing identity. */
-    --text: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    /* Ralmone is reserved for the landing identity (wordmark, headline, record). Two self-hosted
+       hand-drawn families (web/static/fonts, SIL Open Font License, @font-face in app.css):
+       Architects Daughter for headings; Shantell Sans for everything else, looser for reading and
+       neater (lower informality, tabular digits) for chords, timestamps and figures. The standalone
+       export has no font files, so it falls back to the system fonts named after them. */
+    --text: "Shantell Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --ui: var(--text);
+    --data: var(--text);
+    --hand: "Architects Daughter", var(--text);
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; background: var(--bg-0); }
@@ -672,4 +678,47 @@ section[id^="track-"] { scroll-margin-top: 78px; }
   .interactive-reading .reading-button {
     transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 140ms ease;
   }
+}
+
+/* ---- type roles (2026-12-06) ---- */
+/* Headings: see the hand-lettered block below. */
+h1, h2, h3, h4 { font-family: var(--hand); }
+h1, h2 { font-weight: 560; letter-spacing: -.012em; }
+h3, h4 { font-weight: 560; letter-spacing: -.004em; }
+.interactive-reading .reading-header h1 { letter-spacing: -.022em; font-weight: 520; }
+.interactive-reading h2, .interactive-reading h3 { letter-spacing: -.008em; }
+/* Chord numerals: Shantell's capital I carries crossbars, so I, i and l never blur. Neater setting. */
+.degrees, .chord, .numeral, .spill-label, .motif-chord {
+  font-family: var(--data); font-weight: 600; letter-spacing: .01em;
+  font-variation-settings: "INFM" 12, "BNCE" 0; font-variant-numeric: tabular-nums;
+}
+/* Figures, timestamps and the tab labels stay in the sans, with equal-width digits. */
+.track-facts dd, .song-stamp, .song-readout dd, .tempo-figure strong, .tempo-dial-value strong, .match-dial,
+.reading-header .meta, .row-label, .scrub-label, .map-endpoints, .section-range { font-variant-numeric: tabular-nums; }
+/* Large display figures share the chord numerals' neater setting. */
+.track-facts dd, .song-stamp, .tempo-figure strong, .tempo-dial-value strong, .match-dial {
+  font-family: var(--data); font-weight: 600; font-variant-numeric: tabular-nums;
+  font-variation-settings: "INFM" 12, "BNCE" 0;
+}
+
+/* ---- hand-lettered headings (2026-12-06) ---- */
+/* Architects Daughter has one thin weight. A hairline stroke in the text colour thickens it just
+   enough to survive a compressed screen-share; it is not a fake bold. */
+h1, h2, h3, h4 {
+  font-family: var(--hand); font-weight: 400; letter-spacing: 0;
+  -webkit-text-stroke: .022em currentColor; paint-order: stroke fill;
+}
+.interactive-reading h2, .interactive-reading h3, .interactive-reading .reading-header h1 { letter-spacing: 0; font-weight: 400; }
+.interactive-reading .reading-header h1 { -webkit-text-stroke-width: .018em; line-height: 1.15; }
+h2 { font-size: 34px; }
+h3 { font-size: 26px; }
+/* The landing headline keeps Ralmone untouched. */
+.app-head h1 { -webkit-text-stroke: 0; }
+
+/* ---- Shantell Sans settings (2026-12-06) ---- */
+/* Reading text a little informal to sit with the hand-lettered headings; timestamps stay neat. */
+body { font-variation-settings: "INFM" 45, "BNCE" 0; }
+.reading-header .meta, .row-label, .scrub-label, .map-endpoints, .section-range, .song-axis,
+.return-times, .loop-mark, .song-readout dd, .chord-selection, .match-excerpt time {
+  font-variation-settings: "INFM" 12, "BNCE" 0; font-variant-numeric: tabular-nums;
 }
