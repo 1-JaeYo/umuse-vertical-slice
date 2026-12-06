@@ -258,6 +258,9 @@ guessing a range. Artists should see what they are being matched against.
   The scene responds to a pointer and has a pause control and a still pose for reduced motion.
   The reading reveals the chord scrubber on arrival and animates changes to selected
   time windows, sections and evidence.
+  The Analyze button looks the same at rest; its streaks stretch on hover, it lurches forward on
+  press, and while a track is analysed it stays lit, reads "Analyzing", rumbles, flares its streaks
+  and streams its flecks. All of it loops: nothing sweeps or fills, so it never reads as progress.
   Respect reduced motion and keep keyboard focus visible.
 - Hand-drawn type, self-hosted under the SIL Open Font License (licences beside the files in
   `web/static/fonts/`, `@font-face` in `app.css`), so every device sees the same type:

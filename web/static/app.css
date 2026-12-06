@@ -401,3 +401,66 @@ body > main { position: relative; z-index: 1; }
   .upload-layout .app-head h1 { max-width: 15em; }
   .record-art { width: min(100%, 360px); margin-top: 12px; }
 }
+
+/* ---- polish pass (2026-12-05): type rendering and file-well feedback ---- */
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.app-head .intro, .help, .chosen { text-wrap: pretty; }
+@media (prefers-reduced-motion: no-preference) {
+  /* The drop area leans toward a file being dragged over it, and the chosen file settles in. */
+  .file-well { transition: transform 220ms cubic-bezier(.2,.8,.25,1), background-color 160ms ease, border-color 160ms ease; }
+  .file-well.dragging { transform: scale(1.012); }
+  .chosen:not([hidden]) { animation: chosen-in 320ms cubic-bezier(.2,.8,.25,1); }
+}
+@keyframes chosen-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* ---- Analyze button: rev on hover, launch on press, run while analysing (2026-12-06) ----
+   At rest it is unchanged: the rev bars sit exactly under the streaks and the running flecks are
+   hidden. Nothing sweeps or fills, so the motion never reads as progress (CLAUDE.md). */
+.cta-rev path, .cta-run path { fill: #8cc884; }
+.upload-layout .cta:not(:disabled) .cta-rev path { fill: #b9ee85; }
+.cta-rev path { transform-box: view-box; transform-origin: 154px 50%; }
+.cta-run { opacity: 0; }
+/* while analysing the button stays lit (it is disabled, not unavailable) */
+.upload-layout form[aria-busy="true"] .cta { color: #102012; cursor: progress; }
+.upload-layout form[aria-busy="true"] .cta .cta-body,
+.upload-layout form[aria-busy="true"] .cta .cta-rev path { fill: #b9ee85; }
+.upload-layout form[aria-busy="true"] .cta .cta-edge { stroke: #ccffa0; }
+.upload-layout form[aria-busy="true"] .cta .cta-flecks,
+.upload-layout form[aria-busy="true"] .cta .cta-run path { fill: #8cc884; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cta-rev path { transition: transform 260ms cubic-bezier(.3,1.4,.5,1); }
+  button.cta:not(:disabled):hover .cta-rev path { transform: scaleX(1.16); }
+  button.cta:not(:disabled):hover .cta-rev path:nth-child(odd) { transform: scaleX(1.26); }
+  button.cta:not(:disabled):hover .cta-flecks { transform: translateX(-5px); }
+  button.cta:not(:disabled):active { transform: translateX(3px) scaleX(.985); transition: transform 90ms ease-out; }
+
+  /* running: a lurch forward, then a steady rumble with streaming flecks and pulsing streaks */
+  form[aria-busy="true"] button.cta {
+    animation: cta-launch 460ms cubic-bezier(.2,.9,.25,1.2), cta-rumble 130ms 460ms ease-in-out infinite alternate;
+  }
+  form[aria-busy="true"] .cta-flecks { opacity: 0; transition: opacity 200ms ease; }
+  form[aria-busy="true"] .cta-run { opacity: 1; }
+  form[aria-busy="true"] .cta-run path {
+    animation: cta-stream 640ms calc(var(--i) * -160ms) linear infinite;
+  }
+  form[aria-busy="true"] .cta-run path.echo { animation-delay: calc(var(--i) * -160ms - 320ms); }
+  form[aria-busy="true"] .cta-rev path {
+    animation: cta-flare 420ms calc(var(--i) * -105ms) ease-in-out infinite alternate;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-run { display: none; }
+}
+@keyframes cta-launch {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(10px) scaleX(.97); }
+  100% { transform: translateX(0); }
+}
+@keyframes cta-rumble { from { transform: translate(.6px, -.5px); } to { transform: translate(-.4px, .6px); } }
+@keyframes cta-stream {
+  0% { transform: translateX(16px); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translateX(-46px); opacity: 0; }
+}
+@keyframes cta-flare { from { transform: scaleX(1.05); } to { transform: scaleX(1.42); } }

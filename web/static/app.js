@@ -86,6 +86,9 @@
     fields.disabled = on;  // stops a second submission while one is running
     status.hidden = !on;
     form.setAttribute("aria-busy", on ? "true" : "false");
+    // The button stays lit and says what it is doing; the status line below still announces it.
+    const ctaLabel = form.querySelector(".cta-label");
+    if (ctaLabel) ctaLabel.textContent = on ? "Analyzing" : "Analyze";
   }
 
   function showChosen() {
