@@ -16,17 +16,36 @@
   const upload = document.querySelector(".upload-layout");
   const newAnalysis = document.getElementById("new-analysis");
   const art = document.querySelector(".record-art");
+  const motionButton = art.querySelector(".record-motion");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  art.addEventListener("pointermove", event => {
-    if (motion.matches || event.pointerType === "touch") return;
-    const rect = art.getBoundingClientRect();
-    art.style.setProperty("--tilt-x", `${(0.5 - (event.clientY - rect.top) / rect.height) * 18}deg`);
-    art.style.setProperty("--tilt-y", `${((event.clientX - rect.left) / rect.width - 0.5) * 24}deg`);
-  }, { passive: true });
-  art.addEventListener("pointerleave", () => {
+  let recordPaused = false;
+  function clearRecordTilt() {
     art.style.removeProperty("--tilt-x");
     art.style.removeProperty("--tilt-y");
+  }
+  function updateRecordMotion() {
+    const playing = !motion.matches && !recordPaused;
+    art.classList.toggle("is-running", playing);
+    motionButton.hidden = motion.matches;
+    const action = playing ? "Pause vinyl animation" : "Resume vinyl animation";
+    motionButton.setAttribute("aria-label", action);
+    motionButton.title = action;
+    if (!playing) clearRecordTilt();
+  }
+  art.classList.add("motion-ready");
+  motionButton.addEventListener("click", () => {
+    recordPaused = !recordPaused;
+    updateRecordMotion();
   });
+  motion.addEventListener("change", updateRecordMotion);
+  updateRecordMotion();
+  art.addEventListener("pointermove", event => {
+    if (!art.classList.contains("is-running") || event.pointerType === "touch") return;
+    const rect = art.getBoundingClientRect();
+    art.style.setProperty("--tilt-x", `${(0.5 - (event.clientY - rect.top) / rect.height) * 7}deg`);
+    art.style.setProperty("--tilt-y", `${((event.clientX - rect.left) / rect.width - 0.5) * 10}deg`);
+  }, { passive: true });
+  art.addEventListener("pointerleave", clearRecordTilt);
   let droppedFile;
   const selectedFile = () => droppedFile || fileInput.files[0];
 

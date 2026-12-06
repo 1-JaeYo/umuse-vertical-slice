@@ -275,20 +275,14 @@ body > main { position: relative; z-index: 1; }
   .upload-metadata { grid-template-columns: 1fr; gap: 0; }
 }
 
-/* The record is cover art. Its motion follows the pointer and the form state. */
-.upload-layout { --record-ink: #0d1915; --record-label: #c4fb89; --record-glow: #64d6a0; }
+/* The record is a tilted running surface. The runner sits upright above its nearest groove. */
+.upload-layout { --record-ink: #0d1915; --record-label: #c4fb89; }
 .upload-layout .app-head { position: relative; width: 100%; padding-top: clamp(6px, 2vw, 28px); }
 .upload-layout .app-head h1 { max-width: 11em; text-wrap: balance; }
 .record-art {
-  --record-stage-height: clamp(240px, 29vw, 354px);
-  width: min(100%, 440px); height: var(--record-stage-height);
-  position: relative; isolation: isolate; margin-top: 20px;
-  display: grid; place-items: center; perspective: 760px;
-  background: radial-gradient(ellipse closest-side at 52% 54%, #336e4a38, #336e4a18 60%, transparent);
-}
-.record-art::before {
-  content: ""; position: absolute; inset: 5% 3%;
-  border: 1px solid #73bd9122; border-radius: 50%; transform: rotate(-20deg) scaleY(.61);
+  width: min(100%, 440px); aspect-ratio: 1.62;
+  position: relative; isolation: isolate; margin-top: 16px; perspective: 940px;
+  background: radial-gradient(ellipse closest-side at 51% 63%, #336e4a38, #336e4a18 58%, transparent);
 }
 .record-art::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -296,18 +290,22 @@ body > main { position: relative; z-index: 1; }
   mask-image: radial-gradient(ellipse closest-side, #000 34%, transparent);
 }
 .record-tilt {
-  width: min(77%, 330px, calc(var(--record-stage-height) - 16px)); aspect-ratio: 1;
-  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  position: absolute; left: 50%; top: 61%; width: 85%; aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(-9deg) rotateX(calc(62deg + var(--tilt-x, 0deg))) rotateY(var(--tilt-y, 0deg));
 }
 .record-disc {
   position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
   background:
     repeating-radial-gradient(circle, transparent 0 3px, #a9ffca23 3.5px 4px, transparent 4.5px 6px),
-    conic-gradient(from 84deg, #18372b, #85e5b4 21deg, #18382c 35deg, #0b1711 75deg,
-      #162f25 150deg, #459b75 176deg, #123225 201deg, #0a1711 229deg, #0d1e15 335deg, #18372b);
+    conic-gradient(from 84deg, #18372b, #659781 21deg, #18382c 35deg, #0b1711 75deg,
+      #162f25 150deg, #3b7e60 176deg, #123225 201deg, #0a1711 229deg, #0d1e15 335deg, #18372b);
   border: 1px solid #89cbaa8c;
   box-shadow: 0 10px 0 -4px #07130e, 0 26px 36px #0009, 0 0 50px #58b97b31;
   transform: rotate(-21deg);
+}
+.record-disc::before {
+  content: ""; position: absolute; inset: 13%; border-radius: 50%; pointer-events: none;
+  border: 1px solid #b4dcc093; box-shadow: 0 0 0 8px #0d1f17a8, 0 0 0 9px #8bc89a5e;
 }
 .record-disc::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -325,6 +323,22 @@ body > main { position: relative; z-index: 1; }
   content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--record-ink);
   left: 50%; top: 50%; translate: -50% -50%;
 }
+.record-runner {
+  position: absolute; z-index: 1; left: 22%; top: 83%; width: 24%; height: auto;
+  overflow: visible; transform: translate(-50%, -94%); pointer-events: none;
+}
+.runner-frame ~ .runner-frame { opacity: 0; }
+.record-motion {
+  position: absolute; right: 2px; bottom: 2px; z-index: 2; width: 44px; height: 44px;
+  display: grid; place-items: center; padding: 0;
+  border: 1px solid #5f8c73; border-radius: 50%; color: #d4e3c5; background: #14231b;
+  cursor: pointer;
+}
+.record-motion svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.record-motion:hover { background: #263c2f; }
+.record-motion:focus-visible { outline: 2px solid #b9ee85; outline-offset: 3px; }
+.record-art.is-running .record-play-icon,
+.record-art:not(.is-running) .record-pause-icon { display: none; }
 .upload-layout:has(.has-file) .record-disc { box-shadow: 0 10px 0 -4px #07130e, 0 26px 36px #0009, 0 0 66px #74dc7b69; }
 .upload-layout .cta:not(:disabled) { color: #102012; }
 .upload-layout .cta:not(:disabled) .cta-body { fill: #b9ee85; }
@@ -344,15 +358,18 @@ body > main { position: relative; z-index: 1; }
   body:not(.session) #upload .sketch-panel .sketch-line { animation: outline-in 670ms 250ms ease-out backwards; }
   body:not(.session) #upload:focus-within,
   body:not(.session) #upload:focus-within .sketch-panel .sketch-line { animation: none; }
-  body:not(.session) .record-disc { animation: record-arrive 820ms 120ms cubic-bezier(.16,.83,.25,1) both; }
+  body:not(.session) .record-art { animation: record-arrive 740ms 100ms cubic-bezier(.16,.83,.25,1) both; }
   body:not(.session) .record-disc::after { animation: record-sheen 680ms 290ms ease-out; }
   .record-tilt { transition: transform 320ms cubic-bezier(.2,.8,.25,1); }
-  .record-disc {
-    transition: rotate 880ms cubic-bezier(.17,.79,.22,1), box-shadow 450ms ease;
+  .record-disc { transition: box-shadow 450ms ease; }
+  .record-art { --record-turn: 10s; --stride: .64s; }
+  .upload-layout:has(form[aria-busy="true"]) .record-art { --record-turn: 6s; --stride: .52s; }
+  .record-art.motion-ready .record-disc { animation: record-spin var(--record-turn) linear infinite paused; }
+  .record-art.motion-ready .runner-frame {
+    animation: runner-cycle var(--stride) step-end infinite paused;
+    animation-delay: calc(var(--stride) * var(--frame-offset, 0));
   }
-  .record-art:hover .record-disc { rotate: 38deg; }
-  .upload-layout:has(.has-file) .record-disc { rotate: 78deg; }
-  .upload-layout:has(form[aria-busy="true"]) .record-disc { animation: record-spin 5s linear infinite; }
+  .record-art.is-running :is(.record-disc, .runner-frame) { animation-play-state: running; }
   .sound-ticks i { animation: sound-tick 850ms ease-in-out infinite alternate; }
   .sound-ticks i:nth-child(2) { animation-delay: -.3s; }
   .sound-ticks i:nth-child(3) { animation-delay: -.54s; }
@@ -368,16 +385,19 @@ body > main { position: relative; z-index: 1; }
   from { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
   to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
 }
-@keyframes record-arrive { from { transform: translateY(22px) scale(.86) rotate(-145deg); opacity: .15; } }
+@keyframes record-arrive { from { translate: 0 12px; opacity: .15; } }
 @keyframes record-sheen {
   from { background-position: 100% 0; opacity: 0; }
   36%, 64% { opacity: .85; }
   to { background-position: 0 0; opacity: 0; }
 }
 @keyframes record-spin { to { transform: rotate(339deg); } }
+@keyframes runner-cycle {
+  from { opacity: 1; }
+  25%, to { opacity: 0; }
+}
 @keyframes sound-tick { from { transform: scaleY(.48); } to { transform: scaleY(1); } }
 @media (max-width: 820px) {
   .upload-layout .app-head h1 { max-width: 15em; }
-  .record-art { --record-stage-height: 160px; width: 100%; margin-top: 12px; }
+  .record-art { width: min(100%, 360px); margin-top: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .record-tilt { transform: none; } }

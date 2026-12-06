@@ -22,10 +22,85 @@
          visually hidden spans, so screen readers and copy-paste get plain text. -->
     <h1><span class="visually-hidden">See how your song moves</span><span aria-hidden="true">SEE H&#xF04D;W Y&#xF04D;U&#xF01A; S&#xF04D;NG M&#xF04D;VES</span></h1>
     <p class="intro"><!-- __UMUSE_PROCESSING_LOCATION__ -->Explore your track’s chords, tempo, and the places where the song changes or repeats.</p>
-    <div class="record-art" aria-hidden="true">
-      <div class="record-tilt">
+    <div class="record-art">
+      <div class="record-tilt" aria-hidden="true">
         <div class="record-disc"><div class="record-label">&#xF04E;</div></div>
       </div>
+      <svg class="record-runner" viewBox="0 0 44 48" aria-hidden="true" focusable="false">
+        <defs>
+          <g id="runner-pixel-body">
+            <!-- Rounded silhouettes over the stepped sprite shapes. -->
+            <path fill="#0b1a14" d="M19 21h9q2 0 2 3l1 1v9q0 2-3 2l-1 1H15q-2 0-2-3h-1v-7q0-2 3-3l1-2h3z"/>
+            <path fill="#76aa89" d="M17 24h4v-2h6q1 0 1 3l2 1v6q0 1-3 1l-1 2h-9q-2 0-2-2l-2-1v-4q0-2 4-3z"/>
+            <path fill="#427455" d="M15 29h3v4h9v2H15zm9-5h3v3h-3z"/>
+            <path fill="#d9e6b8" d="M21 26h1v6h-1zm4 1h1v3h-1z"/>
+            <path fill="#0b1a14" d="M17 6q2-2 7-2 7 0 10 4l1 3v4l1 1q1 1 0 2l-1 1v1q0 2-3 2l-2 2q-1 1-4 1h-6q-2 0-3-2h-2l-2-4h-1v-7q0-4 4-5z"/>
+            <path fill="#d5a47c" d="M20 8h10q4 1 4 4v3l1 1q1 1-1 2v1q0 2-3 2l-2 2h-8q-2 0-3-2l-2-1-2-4v-4h6z"/>
+            <path fill="#a97758" d="M16 16h3v4h5v2h5v2h-9v-2h-3v-3h-1z"/>
+            <path fill="#26372b" d="M18 6q2-2 8-2 6 0 8 4l.5 3H29V9h-3v3h-4v4h-7v3h-2v-7q0-3 3-4h2z"/>
+            <path fill="#3d4a36" d="M19 6h10v1h-8v2h-3v2h-2V9h3z"/>
+            <ellipse cx="31" cy="13.5" rx="1" ry="1.5" fill="#0b1a14"/>
+            <path fill="none" stroke="#7f523e" stroke-width=".9" stroke-linecap="round" d="M30 19q1 1 2 0"/>
+            <path fill="#eabe90" d="M32 16h2v2h-2z"/>
+            <!-- Headband and earcup. -->
+            <path fill="none" stroke="#142b20" stroke-width="3.4" stroke-linecap="round" d="M13 15V12q0-8 9-8h4"/>
+            <path fill="none" stroke="#c3df9d" stroke-width="1.35" stroke-linecap="round" d="M13 14v-2q0-8 9-8h3"/>
+            <rect x="10" y="11.5" width="9" height="9.5" rx="3" fill="#2f6249"/>
+            <rect x="12" y="13" width="5.5" height="6.5" rx="2" fill="#a7cf90"/>
+            <path fill="none" stroke="#e3e8ba" stroke-width=".8" stroke-linecap="round" d="M13.5 16q0-1.5 2-1.5"/>
+          </g>
+        </defs>
+        <ellipse cx="22" cy="45.5" rx="15" ry="1.6" fill="#081310" opacity=".68"/>
+        <!-- Two extended poses alternate with two passing poses for a stepped run cycle. -->
+        <g class="runner-frame">
+          <path fill="#203e31" d="M19 32h7v5h-6v4h-5v3H9v-6h5v-3h5z"/>
+          <path fill="#a8bda2" d="M9 40h4v2l2 1q1 0 1 2H6q-2-1 0-3h3z"/>
+          <path fill="#508567" d="M24 33h6v3h4v5h-5v3h-7v-5h6v-2h-4z"/>
+          <path fill="#eee6cc" d="M22 41h6v1h3q2 0 2 2l-1 1H21q-1 0-1-1v-1q0-1 2-2z"/>
+          <path fill="#456c55" d="M25 25h5v3h4v-3h4v5h-2v2h-9v-3h-2z"/>
+          <path fill="#b98a68" d="M35 24h3v4h-3z"/>
+          <use href="#runner-pixel-body"/>
+          <path fill="#315741" d="M14 25h6v5h-3v3h-5v-2H8v-4h5z"/>
+          <path fill="#d5a47c" d="M8 30h5v3H8z"/>
+        </g>
+        <g class="runner-frame" style="--frame-offset: -.75">
+          <path fill="#203e31" d="M19 31h6v6h-1v4h4v3H17v-4h2z"/>
+          <path fill="#a8bda2" d="M19 41h5v1h2q1 0 1 2v1H17q-2-1 0-3h2z"/>
+          <path fill="#508567" d="M24 32h6v5h-4v3h-7v-5h5z"/>
+          <path fill="#eee6cc" d="M19 38h5v1h2q1 0 1 2v1H18q-2-1 0-3z"/>
+          <path fill="#456c55" d="M24 23h5v3h4v-3h4v5h-2v2h-8v-3h-3z"/>
+          <path fill="#b98a68" d="M34 22h3v4h-3z"/>
+          <use href="#runner-pixel-body" y="-1"/>
+          <path fill="#315741" d="M14 24h6v4h-2v3h5v3h-9v-2h-2v-5h2z"/>
+          <path fill="#d5a47c" d="M22 30h4v3h-4z"/>
+        </g>
+        <g class="runner-frame" style="--frame-offset: -.5">
+          <path fill="#203e31" d="M24 33h5v3h5v5h-5v3h-7v-5h5v-2h-3z"/>
+          <path fill="#a8bda2" d="M22 41h7v1h2q2 0 2 2l-1 1H21q-1 0-1-1v-1q0-1 2-2z"/>
+          <path fill="#508567" d="M19 32h7v5h-6v4h-5v3H9v-6h5v-3h5z"/>
+          <path fill="#eee6cc" d="M9 40h4v2l2 1q1 0 1 2H6q-2-1 0-3h3z"/>
+          <path fill="#456c55" d="M16 25h7v6h-5v2H9v-5h6z"/>
+          <use href="#runner-pixel-body"/>
+          <path fill="#315741" d="M15 25h7v3h3v2h6v-3h5v5h-3v2H23v-2h-5v-2h-3z"/>
+          <path fill="#d5a47c" d="M33 25h4v5h-4z"/>
+        </g>
+        <g class="runner-frame" style="--frame-offset: -.25">
+          <path fill="#203e31" d="M24 32h6v5h-4v3h-7v-5h5z"/>
+          <path fill="#a8bda2" d="M19 38h5v1h2q1 0 1 2v1H18q-2-1 0-3z"/>
+          <path fill="#508567" d="M19 31h6v6h-1v4h4v3H17v-4h2z"/>
+          <path fill="#eee6cc" d="M19 41h5v1h2q1 0 1 2v1H17q-2-1 0-3h2z"/>
+          <path fill="#456c55" d="M15 24h7v5h-5v3h-7v-4h4z"/>
+          <use href="#runner-pixel-body" y="-1"/>
+          <path fill="#315741" d="M14 24h6v4h4v2h5v-2h4v4h-3v2h-7v-2h-6v-2h-3z"/>
+          <path fill="#d5a47c" d="M30 26h4v4h-4z"/>
+        </g>
+      </svg>
+      <button type="button" class="record-motion" aria-label="Pause vinyl animation" title="Pause vinyl animation" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path class="record-pause-icon" d="M9 6v12m6-12v12"/>
+          <path class="record-play-icon" d="m9 6 9 6-9 6z"/>
+        </svg>
+      </button>
     </div>
   </header>
 

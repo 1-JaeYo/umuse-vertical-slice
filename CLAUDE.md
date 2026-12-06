@@ -253,9 +253,10 @@ guessing a range. Artists should see what they are being matched against.
   results; none when the margins are too narrow): texture only, aria-hidden, never carrying information.
   Major and minor chords, section boundaries and returns are told apart by shape and label
   (solid or dashed blocks, seams, diamonds), never by colour alone.
-- A short opening sequence reveals the landing headline, lights the decorative record and traces
-  the upload outline on each load. The record also responds to a pointer and turns during
-  analysis. The reading reveals the chord scrubber on arrival and animates changes to selected
+- A short opening sequence reveals the landing headline, lights the tilted vinyl and traces
+  the upload outline. A pixel-art runner wearing headphones jogs as the vinyl turns underneath.
+  The scene responds to a pointer and has a pause control and a still pose for reduced motion.
+  The reading reveals the chord scrubber on arrival and animates changes to selected
   time windows, sections and evidence.
   Respect reduced motion and keep keyboard focus visible.
 - Hand-drawn type, self-hosted under the SIL Open Font License (licences beside the files in
